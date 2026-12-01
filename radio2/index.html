@@ -222,6 +222,12 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
+
+        /* Estilo para los botones del footer sincronizados */
+        .footer-nav-btn {
+            transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+            flex-shrink: 0;
+        }
     </style>
 </head>
 <body class="antialiased selection:bg-sky-500 selection:text-white">
@@ -263,11 +269,11 @@
 
     </main>
 
-    <!-- Barra inferior de selección rápida centrada -->
+    <!-- Barra inferior de selección rápida sincronizada y circular -->
     <footer class="w-full max-w-5xl px-3 z-30" style="position: fixed; bottom: 0.75rem; left: 50%; transform: translateX(-50%);">
         <div class="bg-black/55 backdrop-blur-md border border-white/10 rounded-2xl p-2 shadow-2xl">
             <div id="quick-nav" class="flex items-center justify-start md:justify-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1">
-                <!-- Botones de acceso rápido generados por JS -->
+                <!-- Botones circulares de acceso rápido generados por JS -->
             </div>
         </div>
     </footer>
@@ -420,7 +426,7 @@
         let playingStationId = null;
         const cardElements = [];
         const audioElements = new Map();
-        const navButtons = [];
+        const navButtonMap = new Map();
 
         const trackEl = document.getElementById('carousel-track');
         const quickNavEl = document.getElementById('quick-nav');
@@ -477,14 +483,14 @@
 
             STATIONS.forEach((station, idx) => {
                 const card = cardElements[idx];
-                const navBtn = navButtons[idx];
                 const isPlaying = station.id === stationId;
-
                 card.classList.toggle('is-playing', isPlaying);
+            });
 
-                const dot = navBtn.querySelector('.nav-playing-dot');
+            navButtonMap.forEach((btn, id) => {
+                const dot = btn.querySelector('.nav-playing-dot');
                 if (dot) {
-                    dot.classList.toggle('hidden', !isPlaying);
+                    dot.classList.toggle('hidden', id !== stationId);
                 }
             });
 
@@ -647,16 +653,16 @@
                     audioElements.set(station.id, audioEl);
                 }
 
+                // Crear botón para el mapa de botones
                 const navBtn = document.createElement('button');
-                navBtn.className = 'relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border border-transparent text-neutral-300 hover:text-white hover:bg-white/10';
+                navBtn.className = 'footer-nav-btn relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer border border-transparent text-neutral-300 hover:text-white hover:bg-white/10';
                 navBtn.innerHTML = `
                     <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${station.accent};"></span>
                     <span>${station.name}</span>
                     <span class="nav-playing-dot hidden w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping ml-0.5"></span>
                 `;
                 navBtn.addEventListener('click', () => goToSlide(index));
-                quickNavEl.appendChild(navBtn);
-                navButtons.push(navBtn);
+                navButtonMap.set(station.id, navBtn);
             });
         }
 
@@ -751,16 +757,29 @@
                 });
             }
 
-            navButtons.forEach((btn, idx) => {
-                if (idx === activeIndex) {
-                    btn.classList.add('bg-white/20', 'text-white', 'border-white/25', 'shadow-md');
-                    btn.classList.remove('text-neutral-300', 'border-transparent');
-                    btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            // Reordenar los botones del footer de forma circular alrededor de la emisora activa (activeIndex en el centro)
+            quickNavEl.innerHTML = '';
+            for (let i = 0; i < total; i++) {
+                // Generar orden cíclico: desde -math.floor(total/2) hasta +math.floor(total/2) respecto a activeIndex
+                const shift = i - Math.floor(total / 2);
+                const targetIdx = ((activeIndex + shift) % total + total) % total;
+                const station = STATIONS[targetIdx];
+                const btn = navButtonMap.get(station.id);
+
+                if (targetIdx === activeIndex) {
+                    btn.className = 'footer-nav-btn relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer bg-white/25 text-white border border-white/35 shadow-lg scale-105 z-20';
                 } else {
-                    btn.classList.remove('bg-white/20', 'text-white', 'border-white/25', 'shadow-md');
-                    btn.classList.add('text-neutral-300', 'border-transparent');
+                    btn.className = 'footer-nav-btn relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer border border-transparent text-neutral-300 hover:text-white hover:bg-white/10';
                 }
-            });
+
+                quickNavEl.appendChild(btn);
+            }
+
+            // Desplazar automáticamente el contenedor del footer para centrar el botón activo en pantallas táctiles o móviles
+            const activeBtn = quickNavEl.children[Math.floor(total / 2)];
+            if (activeBtn) {
+                activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }
         }
 
         function goToSlide(index) {
