@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Radio 3D Carousel Player</title>
     <link rel="icon" href="https://www.kissfm.es/wp-content/uploads/2020/09/favicon_KISS.jpg" sizes="32x32">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -64,7 +64,7 @@
             .carousel-stage {
                 height: calc(100dvh - 135px);
                 perspective: 1050px;
-                touch-action: none; /* Evita scroll nativo al deslizar verticalmente en el carrusel */
+                touch-action: none;
             }
         }
 
@@ -238,7 +238,7 @@
     <!-- Escenario Principal del Carrusel 3D -->
     <main class="relative flex-1 flex flex-col items-center justify-center w-full">
         
-        <!-- Botón Anterior (Izquierda en horizontal / Arriba en vertical) -->
+        <!-- Botón Anterior -->
         <button id="prev-btn" aria-label="Emisora anterior"
             class="portrait:top-3 portrait:left-1/2 portrait:-translate-x-1/2 landscape:left-3 md:landscape:left-12 landscape:top-1/2 landscape:-translate-y-1/2 absolute z-30 p-3 sm:p-3.5 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/15 backdrop-blur-md shadow-2xl transition-all active:scale-90 cursor-pointer">
             <svg class="w-6 h-6 transition-transform portrait:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -253,7 +253,7 @@
             </div>
         </div>
 
-        <!-- Botón Siguiente (Derecha en horizontal / Abajo en vertical) -->
+        <!-- Botón Siguiente -->
         <button id="next-btn" aria-label="Siguiente emisora"
             class="portrait:bottom-20 portrait:left-1/2 portrait:-translate-x-1/2 landscape:right-3 md:landscape:right-12 landscape:top-1/2 landscape:-translate-y-1/2 absolute z-30 p-3 sm:p-3.5 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/15 backdrop-blur-md shadow-2xl transition-all active:scale-90 cursor-pointer">
             <svg class="w-6 h-6 transition-transform portrait:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -279,6 +279,9 @@
                 name: 'Kiss FM',
                 logo: 'https://www.kissfm.es/wp-content/uploads/2024/10/Logo-KISS-FM_Negativo-Color.png',
                 stream: 'https://kissfm.kissfmradio.cires21.com/kissfm.mp3',
+                fallbackStreams: [
+                    'https://bbkissfm.kissfmradio.cires21.com/bbkissfm.mp3'
+                ],
                 type: 'mp3',
                 themeClass: 'theme-kissfm',
                 isLight: false,
@@ -288,7 +291,11 @@
                 id: 'dial',
                 name: 'Cadena Dial',
                 logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Cadena_Dial_2019_logo.svg/500px-Cadena_Dial_2019_logo.svg.png',
-                stream: 'https://21223.live.streamtheworld.com/CADENADIAL.mp3',
+                stream: 'https://playerservices.streamtheworld.com/api/livestream-redirect/CADENADIAL.mp3',
+                fallbackStreams: [
+                    'https://21223.live.streamtheworld.com/CADENADIAL.mp3',
+                    'https://playerservices.streamtheworld.com/api/livestream-redirect/CADENADIALAAC.aac'
+                ],
                 type: 'mp3',
                 themeClass: 'theme-dial',
                 isLight: true,
@@ -308,8 +315,12 @@
                 id: 'c100',
                 name: 'Cadena 100',
                 logo: 'https://cdn.instant.audio/images/logos/emisora-org-es/cadena-cien.png',
-                stream: 'https://cadena100-cope.flumotion.com/playlist.m3u8',
-                type: 'hls',
+                stream: 'https://cadena100-cope-rrcast.flumotion.com/cope/cadena100.mp3',
+                fallbackStreams: [
+                    'https://flucast03-h-cloud.flumotion.com/cope/cadena100.mp3',
+                    'https://cadena100-cope.flumotion.com/playlist.m3u8'
+                ],
+                type: 'mp3',
                 themeClass: 'theme-c100',
                 isLight: false,
                 accent: '#ff0080'
@@ -319,6 +330,9 @@
                 name: 'Radio Galega Música',
                 logo: 'https://www.agalegaaudio.gal/radio-galega-icon.png',
                 stream: 'https://crtvg-radiogalega-musica-hls.flumotion.cloud/playlist.m3u8',
+                fallbackStreams: [
+                    'https://crtvg-rgmusica.flumotion.com/chunks.m3u8'
+                ],
                 type: 'hls',
                 themeClass: 'theme-galega',
                 isLight: true,
@@ -329,6 +343,9 @@
                 name: 'Europa FM',
                 logo: 'https://image.europafm.com/clipping/cmsimages01/2025/03/05/EEB71CEB-60C9-4C55-B895-EE2C384AB001.png',
                 stream: 'https://atres-live.europafm.com/live/europafm/master.m3u8',
+                fallbackStreams: [
+                    'https://live-efm.atresmedia.com/europafm/master.m3u8'
+                ],
                 type: 'hls',
                 themeClass: 'theme-europa',
                 isLight: false,
@@ -338,8 +355,12 @@
                 id: 'rockfm',
                 name: 'Rock FM',
                 logo: 'https://upload.wikimedia.org/wikipedia/commons/0/01/RockFM_Logo.svg',
-                stream: 'https://rockfm-cope.flumotion.com/playlist.m3u8',
-                type: 'hls',
+                stream: 'https://rockfm-cope-rrcast.flumotion.com/cope/rockfm.mp3',
+                fallbackStreams: [
+                    'https://flucast03-h-cloud.flumotion.com/cope/rockfm.mp3',
+                    'https://rockfm-cope.flumotion.com/playlist.m3u8'
+                ],
+                type: 'mp3',
                 themeClass: 'theme-rockfm',
                 isLight: true,
                 accent: '#003a75'
@@ -349,6 +370,9 @@
                 name: 'La Indie Radio',
                 logo: 'https://media.emisorasmusicales.net/wp-content/uploads/2020/04/04135806/LaIndie-5.svg',
                 stream: 'https://stream.emisorasmusicales.net/radio/8130/laindie-alicante.mp3',
+                fallbackStreams: [
+                    'https://stream.emisorasmusicales.net/radio/8130/radio.mp3'
+                ],
                 type: 'mp3',
                 themeClass: 'theme-laindie',
                 isLight: false,
@@ -358,8 +382,8 @@
                 id: 'indiefm',
                 name: 'Indie FM',
                 logo: 'https://indiefmonline.es/wp-content/uploads/2021/08/LOGO-INDIE-FM-TRANSPARENTE.png',
-                stream: 'https://stream.mediasector.es/radio/8130/radio.mp3',
-                type: 'mp3',
+                externalUrl: 'https://indiefmonline.es/',
+                type: 'external',
                 themeClass: 'theme-indiefm',
                 isLight: true,
                 accent: '#6bb1af'
@@ -368,7 +392,10 @@
                 id: 'cuarentaclassic',
                 name: 'Los 40 Classic',
                 logo: 'https://cdn.aptoide.com/imgs/4/9/e/49edc2bc2ba4ca3019f59f0aee086710_icon.png',
-                stream: 'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_CLASSIC_SC.mp3',
+                stream: 'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_CLASSIC.mp3',
+                fallbackStreams: [
+                    'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_CLASSIC_SC.mp3'
+                ],
                 type: 'mp3',
                 themeClass: 'theme-cuarentaclassic',
                 isLight: true,
@@ -378,7 +405,10 @@
                 id: 'loscuarenta',
                 name: 'Los 40',
                 logo: 'https://imgsvr.radiocut.site/get/thumb/600/600/radio_logos/af/27/af275da5-8067-4d3d-b1a9-3cf74ed4b3c4.jpg',
-                stream: 'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_SC.mp3',
+                stream: 'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40.mp3',
+                fallbackStreams: [
+                    'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_SC.mp3'
+                ],
                 type: 'mp3',
                 themeClass: 'theme-loscuarenta',
                 isLight: false,
@@ -399,15 +429,18 @@
         const liveDot = document.getElementById('live-dot');
         const stopAllBtn = document.getElementById('stop-all-btn');
 
-        /**
-         * Detecta si la pantalla está en orientación vertical
-         */
         function isPortraitScreen() {
             return window.matchMedia('(orientation: portrait)').matches || window.innerHeight > window.innerWidth;
         }
 
-        function setupHlsPlayer(audioEl, streamUrl) {
-            try {
+        function attachStreamToAudio(audioEl, streamUrl, hlsInstancesMap, stationId) {
+            if (hlsInstancesMap.has(stationId)) {
+                hlsInstancesMap.get(stationId).destroy();
+                hlsInstancesMap.delete(stationId);
+            }
+
+            const isM3u8 = streamUrl.includes('.m3u8');
+            if (isM3u8) {
                 if (typeof Hls !== 'undefined' && Hls.isSupported()) {
                     const hls = new Hls({
                         enableWorker: true,
@@ -415,12 +448,15 @@
                     });
                     hls.loadSource(streamUrl);
                     hls.attachMedia(audioEl);
+                    hlsInstancesMap.set(stationId, hls);
+                    return hls;
                 } else if (audioEl.canPlayType('application/vnd.apple.mpegurl')) {
                     audioEl.src = streamUrl;
                 }
-            } catch (err) {
-                console.error('Error configurando HLS:', err);
+            } else {
+                audioEl.src = streamUrl;
             }
+            return null;
         }
 
         function pauseOtherAudios(exceptId) {
@@ -436,7 +472,7 @@
             updatePlayingUI(null);
         }
 
-        function updatePlayingUI(stationId) {
+        function updatePlayingUI(stationId, customStatusText = null) {
             playingStationId = stationId;
 
             STATIONS.forEach((station, idx) => {
@@ -454,19 +490,21 @@
 
             if (stationId) {
                 const activeStation = STATIONS.find(s => s.id === stationId);
-                nowPlayingText.textContent = `Sonando: ${activeStation ? activeStation.name : ''}`;
-                nowPlayingText.classList.remove('text-neutral-300');
+                nowPlayingText.textContent = customStatusText || `Sonando: ${activeStation ? activeStation.name : ''}`;
+                nowPlayingText.classList.remove('text-neutral-300', 'text-amber-300');
                 nowPlayingText.classList.add('text-white');
                 liveDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping';
                 stopAllBtn.classList.remove('hidden');
             } else {
-                nowPlayingText.textContent = 'Ninguna emisora sonando';
-                nowPlayingText.classList.add('text-neutral-300');
+                nowPlayingText.textContent = customStatusText || 'Ninguna emisora sonando';
+                nowPlayingText.classList.add(customStatusText ? 'text-amber-300' : 'text-neutral-300');
                 nowPlayingText.classList.remove('text-white');
-                liveDot.className = 'w-2.5 h-2.5 rounded-full bg-neutral-500';
+                liveDot.className = customStatusText ? 'w-2.5 h-2.5 rounded-full bg-amber-400' : 'w-2.5 h-2.5 rounded-full bg-neutral-500';
                 stopAllBtn.classList.add('hidden');
             }
         }
+
+        const hlsInstances = new Map();
 
         function buildCarousel() {
             STATIONS.forEach((station, index) => {
@@ -494,7 +532,6 @@
                                 width="100%" 
                                 height="265" 
                                 frameBorder="0" 
-                                allowfullscreen="" 
                                 allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" 
                                 loading="lazy"
                                 class="rounded-xl">
@@ -502,6 +539,29 @@
                         </div>
                         <div class="w-full flex items-center justify-center gap-2 pt-1">
                             <span class="station-title font-extrabold text-xs uppercase tracking-wider">${station.name}</span>
+                        </div>
+                    `;
+                } else if (station.type === 'external') {
+                    card.innerHTML += `
+                        <div class="w-full flex items-center justify-center text-[10px] font-bold uppercase tracking-widest opacity-70">
+                            <span>Emisión externa protegida</span>
+                        </div>
+
+                        <div class="logo-container">
+                            <img src="${station.logo}" alt="${station.name}" class="logo-img rounded-lg" onerror="this.src='https://placehold.co/220x90/222222/ffffff?text=${encodeURIComponent(station.name)}'">
+                        </div>
+
+                        <div class="w-full flex flex-col items-center gap-2.5">
+                            <a href="${station.externalUrl}" target="_blank" rel="noopener noreferrer"
+                               onclick="stopAllAudio()"
+                               class="w-full py-2 px-4 rounded-xl font-bold text-xs uppercase tracking-wider text-white shadow-md transition-transform active:scale-95 flex items-center justify-center gap-2"
+                               style="background-color: ${station.accent};">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                Escuchar en web oficial
+                            </a>
+                            <div class="flex items-center justify-center gap-2">
+                                <span class="station-title font-extrabold text-sm uppercase tracking-wider">${station.name}</span>
+                            </div>
                         </div>
                     `;
                 } else {
@@ -531,16 +591,41 @@
                 trackEl.appendChild(card);
                 cardElements.push(card);
 
-                if (station.type !== 'spotify') {
+                if (station.type !== 'spotify' && station.type !== 'external') {
                     const audioEl = card.querySelector('audio');
-                    if (station.type === 'hls') {
-                        setupHlsPlayer(audioEl, station.stream);
-                    } else {
-                        const source = document.createElement('source');
-                        source.src = station.stream;
-                        source.type = 'audio/mpeg';
-                        audioEl.appendChild(source);
+                    const allUrls = [station.stream, ...(station.fallbackStreams || [])];
+                    let currentUrlIndex = 0;
+
+                    const tryNextStream = (autoPlay = true) => {
+                        currentUrlIndex++;
+                        if (currentUrlIndex < allUrls.length) {
+                            const nextUrl = allUrls[currentUrlIndex];
+                            const hls = attachStreamToAudio(audioEl, nextUrl, hlsInstances, station.id);
+                            if (hls) {
+                                hls.on(Hls.Events.ERROR, (event, data) => {
+                                    if (data.fatal) tryNextStream(true);
+                                });
+                            }
+                            if (autoPlay) {
+                                audioEl.play().catch(() => {});
+                            }
+                        } else {
+                            updatePlayingUI(null, `Error de conexión: ${station.name}`);
+                        }
+                    };
+
+                    const initialHls = attachStreamToAudio(audioEl, allUrls[0], hlsInstances, station.id);
+                    if (initialHls) {
+                        initialHls.on(Hls.Events.ERROR, (event, data) => {
+                            if (data.fatal) {
+                                tryNextStream(!audioEl.paused);
+                            }
+                        });
                     }
+
+                    audioEl.addEventListener('error', () => {
+                        tryNextStream(true);
+                    });
 
                     audioEl.addEventListener('play', () => {
                         pauseOtherAudios(station.id);
@@ -583,16 +668,12 @@
             return diff;
         }
 
-        /**
-         * Renderiza el carrusel en modo Horizontal o Vertical según la orientación de la pantalla
-         */
         function renderCarousel() {
             const total = STATIONS.length;
             const isVertical = isPortraitScreen();
             const isMobile = window.innerWidth < 640;
 
             if (isVertical) {
-                // --- MODO VERTICAL (PANTALLA PORTRAIT) ---
                 const ySpacing = Math.min(165, window.innerHeight * 0.19);
                 const zDepthStep = 130;
                 const rotateAngle = 38;
@@ -631,7 +712,6 @@
                     }
                 });
             } else {
-                // --- MODO HORIZONTAL (PANTALLA LANDSCAPE) ---
                 const xSpacing = isMobile ? 165 : 235;
                 const zDepthStep = isMobile ? 115 : 155;
                 const rotateAngle = isMobile ? 36 : 42;
@@ -671,7 +751,6 @@
                 });
             }
 
-            // Actualizar estado activo en la barra inferior
             navButtons.forEach((btn, idx) => {
                 if (idx === activeIndex) {
                     btn.classList.add('bg-white/20', 'text-white', 'border-white/25', 'shadow-md');
@@ -701,7 +780,6 @@
         document.getElementById('next-btn').addEventListener('click', nextSlide);
         document.getElementById('prev-btn').addEventListener('click', prevSlide);
 
-        // Navegación con teclado (horizontal y vertical)
         window.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
                 nextSlide();
@@ -710,7 +788,6 @@
             }
         });
 
-        // Navegación con rueda del ratón
         let wheelCooldown = false;
         stageEl.addEventListener('wheel', (e) => {
             if (e.target.tagName === 'IFRAME') return;
@@ -726,13 +803,12 @@
             }
         }, { passive: false });
 
-        // Soporte táctil y arrastre (detecta automáticamente eje X en horizontal y eje Y en vertical)
         let startX = 0;
         let startY = 0;
         let isDragging = false;
 
         stageEl.addEventListener('pointerdown', (e) => {
-            if (e.target.closest('audio') || e.target.closest('button') || e.target.tagName === 'IFRAME') return;
+            if (e.target.closest('audio') || e.target.closest('button') || e.target.closest('a') || e.target.tagName === 'IFRAME') return;
             startX = e.clientX;
             startY = e.clientY;
             isDragging = true;
@@ -748,18 +824,17 @@
 
             if (isVertical) {
                 if (Math.abs(diffY) > 40) {
-                    if (diffY < 0) nextSlide(); // Deslizar hacia arriba -> siguiente
-                    else prevSlide();           // Deslizar hacia abajo -> anterior
+                    if (diffY < 0) nextSlide();
+                    else prevSlide();
                 }
             } else {
                 if (Math.abs(diffX) > 45) {
-                    if (diffX < 0) nextSlide(); // Deslizar hacia izquierda -> siguiente
-                    else prevSlide();           // Deslizar hacia derecha -> anterior
+                    if (diffX < 0) nextSlide();
+                    else prevSlide();
                 }
             }
         });
 
-        // Recalcular geometría 3D al redimensionar o girar la pantalla
         window.addEventListener('resize', renderCarousel);
         window.addEventListener('orientationchange', renderCarousel);
 
