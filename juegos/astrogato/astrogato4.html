@@ -407,7 +407,7 @@
             z-index: 2;
         }
 
-        .header-pills {
+        .header-pills, .header-actions {
             display: flex;
             align-items: center;
             gap: 8px;
@@ -1300,9 +1300,25 @@
                     <span id="menuCoinsDisplay">0</span>
                 </div>
             </div>
-            <button class="icon-btn" id="openOptionsBtn" aria-label="Ajustes">
-                <span style="font-size:1.3rem;">⚙️</span>
-            </button>
+            <div class="header-actions">
+                <button class="icon-btn" id="fullscreenBtn" aria-label="Pantalla completa" title="Pantalla completa">
+                    <svg id="fsEnterIcon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 3 21 3 21 9"></polyline>
+                        <polyline points="9 21 3 21 3 15"></polyline>
+                        <line x1="21" y1="3" x2="14" y2="10"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                    <svg id="fsExitIcon" class="hidden" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="4 14 10 14 10 20"></polyline>
+                        <polyline points="20 10 14 10 14 4"></polyline>
+                        <line x1="14" y1="10" x2="21" y2="3"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                </button>
+                <button class="icon-btn" id="openOptionsBtn" aria-label="Ajustes" title="Ajustes">
+                    <span style="font-size:1.3rem;">⚙️</span>
+                </button>
+            </div>
         </div>
 
         <div class="menu-body">
@@ -3798,6 +3814,37 @@ function syncOptionsUI() {
     });
 }
 
+// --- PANTALLA COMPLETA ---
+function toggleFullscreen() {
+    const docEl = document.documentElement;
+    const isFs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+
+    if (!isFs) {
+        if (docEl.requestFullscreen) {
+            docEl.requestFullscreen().catch(() => {});
+        } else if (docEl.webkitRequestFullscreen) {
+            docEl.webkitRequestFullscreen();
+        } else if (docEl.msRequestFullscreen) {
+            docEl.msRequestFullscreen();
+        }
+    } else {
+        if (document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+        } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+        } else if (document.msExitFullscreen) {
+            document.msExitFullscreen();
+        }
+    }
+}
+
+function updateFullscreenIcon() {
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+    document.getElementById('fsEnterIcon').classList.toggle('hidden', isFs);
+    document.getElementById('fsExitIcon').classList.toggle('hidden', !isFs);
+    setTimeout(resizeCanvas, 80);
+}
+
 // --- 18. EVENTOS DE ENTRADA Y BOTONES ---
 wrapper.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button') || e.target.closest('.modal-card')) return;
@@ -3829,6 +3876,13 @@ window.addEventListener('keyup', (e) => {
 });
 
 document.getElementById('startBtn').addEventListener('click', startGame);
+
+document.getElementById('fullscreenBtn').addEventListener('click', () => {
+    audio.init();
+    toggleFullscreen();
+});
+document.addEventListener('fullscreenchange', updateFullscreenIcon);
+document.addEventListener('webkitfullscreenchange', updateFullscreenIcon);
 
 document.getElementById('openHangarBtn').addEventListener('click', () => {
     audio.init();
