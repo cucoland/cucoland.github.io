@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vocal Studio Pro — Procesador Vocal en Tiempo Real</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        daw: {
+                            bg: '#090b10',
+                            panel: '#11151f',
+                            card: '#161b28',
+                            border: '#242c3d',
+                            accent: '#00f0ff',
+                            purple: '#9d4edd',
+                            pink: '#ff2a85',
+                            green: '#00e676',
+                            amber: '#ffab00'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para deslizadores DAW y estética neón */
+        body {
+            background-color: #090b10;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #1e2536;
+            border: 1px solid #2d374e;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #00f0ff;
+            border: 2px solid #090b10;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.7);
+            transition: transform 0.1s ease, background-color 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+            background: #67f7ff;
+        }
+
+        input[type="range"].slider-purple::-webkit-slider-thumb {
+            background: #b565f7;
+            box-shadow: 0 0 10px rgba(157, 78, 221, 0.75);
+        }
+
+        input[type="range"].slider-pink::-webkit-slider-thumb {
+            background: #ff2a85;
+            box-shadow: 0 0 10px rgba(255, 42, 133, 0.75);
+        }
+
+        input[type="range"].slider-green::-webkit-slider-thumb {
+            background: #00e676;
+            box-shadow: 0 0 10px rgba(0, 230, 118, 0.75);
+        }
+
+        input[type="range"].slider-amber::-webkit-slider-thumb {
+            background: #ffab00;
+            box-shadow: 0 0 10px rgba(255, 171, 0, 0.75);
+        }
+
+        /* Glow effects */
+        .neon-border-cyan {
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.08);
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 12px rgba(0, 240, 255, 0.45);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090b10;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #242c3d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #36425c;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-daw-accent selection:text-daw-bg">
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-daw-card border border-daw-accent/60 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 backdrop-blur-md">
+            <span id="toast-icon" class="w-2.5 h-2.5 rounded-full bg-daw-accent animate-pulse"></span>
+            <span id="toast-msg" class="text-sm font-medium">Mensaje del sistema</span>
+        </div>
+    </div>
+
+    <!-- Barra Superior (Header / Transport DAW) -->
+    <header class="bg-daw-panel border-b border-daw-border sticky top-0 z-40 px-4 py-3 shadow-lg">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <!-- Logo y Marca -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-daw-accent via-blue-500 to-daw-purple flex items-center justify-center shadow-lg shadow-daw-accent/20">
+                    <svg class="w-6 h-6 text-daw-bg" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg font-bold tracking-tight text-white">VOCAL STUDIO <span class="text-daw-accent neon-text-cyan">PRO</span></h1>
+                        <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-daw-accent/10 text-daw-accent border border-daw-accent/30">DSP 32-BIT</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Rack de Modulación, Armonización y Afinación en Tiempo Real</p>
+                </div>
+            </div>
+
+            <!-- Controles de Carga y Exportación -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <label for="audio-upload" class="cursor-pointer bg-daw-card hover:bg-slate-800 border border-daw-border hover:border-daw-accent/60 text-slate-200 text-xs font-semibold px-3.5 py-2.5 rounded-xl transition flex items-center gap-2">
+                    <svg class="w-4 h-4 text-daw-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                    </svg>
+                    <span>Subir MP3 / WAV</span>
+                    <input id="audio-upload" type="file" accept="audio/*" class="hidden">
+                </label>
+
+                <button id="btn-load-demo" class="bg-daw-purple/20 hover:bg-daw-purple/30 border border-daw-purple/50 text-purple-200 text-xs font-semibold px-3.5 py-2.5 rounded-xl transition flex items-center gap-2">
+                    <svg class="w-4 h-4 text-daw-purple" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z"/>
+                    </svg>
+                    <span>Pista Demo Vocal</span>
+                </button>
+
+                <button id="btn-reset" class="bg-daw-card hover:bg-slate-800 border border-daw-border text-slate-300 text-xs font-semibold px-3 py-2.5 rounded-xl transition flex items-center gap-1.5" title="Restaurar todos los parámetros">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                    </svg>
+                    <span>Reset</span>
+                </button>
+
+                <button id="btn-export" class="bg-gradient-to-r from-daw-accent to-cyan-400 hover:from-cyan-300 hover:to-daw-accent text-daw-bg text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-daw-accent/20 flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+                    </svg>
+                    <span>Exportar WAV</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+
+        <!-- Sección 1: Reproductor, Dropzone, Visualizador y Medidor VU -->
+        <section id="drop-zone" class="bg-daw-panel border border-daw-border rounded-2xl p-4 sm:p-5 shadow-xl relative transition-all">
+            <!-- Overlay de Arrastrar y Soltar -->
+            <div id="drop-overlay" class="hidden absolute inset-0 bg-daw-bg/90 border-2 border-dashed border-daw-accent rounded-2xl z-30 flex flex-col items-center justify-center backdrop-blur-sm">
+                <svg class="w-12 h-12 text-daw-accent mb-2 animate-bounce" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/>
+                </svg>
+                <p class="text-base font-bold text-white">Suelta tu archivo de audio aquí</p>
+                <p class="text-xs text-slate-400">Soporta MP3, WAV, OGG, FLAC, M4A</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                <!-- Info de Pista y Controles de Transporte -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="flex items-center justify-between bg-daw-card/80 border border-daw-border rounded-xl p-3">
+                        <div class="min-w-0 pr-2">
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-daw-accent block">Pista Activa</span>
+                            <h2 id="track-title" class="text-sm font-semibold text-white truncate">Pista Demo Vocal (Sintetizada)</h2>
+                            <p id="track-meta" class="text-xs font-mono text-slate-400 mt-0.5">44.1 kHz • Estéreo • Listo</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span id="status-badge" class="px-2 py-1 rounded-md text-[10px] font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700">STOP</span>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Transporte -->
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <button id="btn-play" class="w-12 h-11 rounded-xl bg-daw-accent hover:bg-cyan-300 text-daw-bg flex items-center justify-center shadow-lg shadow-daw-accent/25 transition active:scale-95" title="Reproducir">
+                                <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            </button>
+                            <button id="btn-pause" class="w-11 h-11 rounded-xl bg-daw-card hover:bg-slate-800 border border-daw-border text-white flex items-center justify-center transition active:scale-95" title="Pausar">
+                                <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                            </button>
+                            <button id="btn-stop" class="w-11 h-11 rounded-xl bg-daw-card hover:bg-slate-800 border border-daw-border text-slate-300 flex items-center justify-center transition active:scale-95" title="Detener">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+                            </button>
+                            <button id="btn-loop" class="w-11 h-11 rounded-xl bg-daw-accent/20 border border-daw-accent text-daw-accent flex items-center justify-center transition active:scale-95" title="Bucle (Loop) Activado">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3l-3 3"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- Control de Volumen Master -->
+                        <div class="flex items-center gap-2 bg-daw-card border border-daw-border rounded-xl px-3 py-2 flex-1 max-w-[170px]">
+                            <svg class="w-4 h-4 text-daw-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/>
+                            </svg>
+                            <input id="master-gain" type="range" min="0" max="1.5" step="0.01" value="0.95" class="w-full">
+                            <span id="val-master-gain" class="text-[11px] font-mono text-slate-300 w-9 text-right">95%</span>
+                        </div>
+                    </div>
+
+                    <!-- Barra de Progreso Interactiva -->
+                    <div class="space-y-1.5">
+                        <div id="progress-container" class="w-full h-3 bg-daw-card border border-daw-border rounded-full overflow-hidden cursor-pointer relative group">
+                            <div id="progress-bar" class="h-full bg-gradient-to-r from-daw-accent via-blue-400 to-daw-purple w-0 transition-all duration-75"></div>
+                        </div>
+                        <div class="flex justify-between text-[11px] font-mono text-slate-400">
+                            <span id="time-current">00:00.0</span>
+                            <span class="text-slate-500">Haz clic o arrastra un archivo MP3/WAV</span>
+                            <span id="time-total">00:00.0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visualizador Espectral y Forma de Onda + Medidor VU -->
+                <div class="lg:col-span-7 flex gap-3 items-stretch h-44">
+                    <div class="flex-1 bg-daw-bg border border-daw-border rounded-xl overflow-hidden relative">
+                        <canvas id="visualizer-canvas" class="w-full h-full block"></canvas>
+                        <div class="absolute top-2 left-3 flex items-center gap-2 pointer-events-none">
+                            <span class="w-2 h-2 rounded-full bg-daw-accent"></span>
+                            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Analizador Espectral & Osciloscopio</span>
+                        </div>
+                    </div>
+
+                    <!-- Medidor VU Estéreo -->
+                    <div class="w-12 bg-daw-bg border border-daw-border rounded-xl p-2 flex flex-col justify-between items-center shrink-0">
+                        <span class="text-[9px] font-mono text-slate-400 font-bold">VU dB</span>
+                        <div class="flex gap-1.5 flex-1 w-full justify-center py-1.5">
+                            <div class="w-2.5 bg-daw-card rounded-full overflow-hidden flex flex-col justify-end border border-slate-800">
+                                <div id="vu-left" class="w-full bg-gradient-to-t from-daw-green via-daw-amber to-daw-pink transition-all duration-75" style="height: 4%"></div>
+                            </div>
+                            <div class="w-2.5 bg-daw-card rounded-full overflow-hidden flex flex-col justify-end border border-slate-800">
+                                <div id="vu-right" class="w-full bg-gradient-to-t from-daw-green via-daw-amber to-daw-pink transition-all duration-75" style="height: 4%"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between w-full px-1 text-[9px] font-mono text-slate-500">
+                            <span>L</span>
+                            <span>R</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección 2: Presets Rápidos y Efectos Creativos Instantáneos -->
+        <section class="bg-daw-panel border border-daw-border rounded-2xl p-4 shadow-lg">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="w-2 h-5 rounded-full bg-gradient-to-b from-daw-accent to-daw-purple"></span>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200">Efectos Creativos & Presets Vocales</h3>
+                </div>
+
+                <div id="presets-container" class="flex flex-wrap gap-2">
+                    <button data-preset="normal" class="preset-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-accent text-daw-bg border border-daw-accent transition">Normal (Bypass)</button>
+                    <button data-preset="pop-studio" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition">Pop Studio Pro</button>
+                    <button data-preset="choir-angel" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition">Coro Celestial</button>
+                    <button data-preset="chipmunk" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition">Voz de Ardilla</button>
+                    <button data-preset="demon" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition">Voz Grave / Demonio</button>
+                    <button data-preset="radio" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition">Radio / Teléfono</button>
+                    <button data-preset="megaphone" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition">Megáfono</button>
+                    <button data-preset="robot" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition">Robot / Ring Mod</button>
+                    <button data-preset="ethereal" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition">Etéreo / Espacial</button>
+                    <button data-preset="lofi" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition">Lo-Fi Vintage</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección 3: Rack de Módulos de Procesamiento en Tiempo Real -->
+        <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+
+            <!-- MÓDULO 1: Tono, Afinación y Velocidad -->
+            <div class="bg-daw-panel border border-daw-border rounded-2xl p-4 flex flex-col justify-between space-y-4 neon-border-cyan">
+                <div>
+                    <div class="flex items-center justify-between border-b border-daw-border pb-2.5 mb-3.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-daw-accent"></span>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-white">1. Tono, Afinación & Tempo</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-daw-accent">PITCH DSP</span>
+                    </div>
+
+                    <div class="space-y-4">
+                        <!-- Tono / Pitch Shift (Semitonos) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-pitch" class="text-slate-300 font-medium">Tono / Pitch (Semitonos)</label>
+                                <span id="val-pitch" class="font-mono font-bold text-daw-accent">0 st</span>
+                            </div>
+                            <input id="ctrl-pitch" type="range" min="-12" max="12" step="1" value="0" class="w-full">
+                            <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+                                <span>-12 (Grave)</span>
+                                <span>0</span>
+                                <span>+12 (Agudo)</span>
+                            </div>
+                        </div>
+
+                        <!-- Afinación Fina (Cents) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-detune" class="text-slate-300 font-medium">Afinación Fina (Fine Tune)</label>
+                                <span id="val-detune" class="font-mono font-bold text-daw-accent">0 cents</span>
+                            </div>
+                            <input id="ctrl-detune" type="range" min="-50" max="50" step="1" value="0" class="w-full">
+                        </div>
+
+                        <!-- Velocidad de Reproducción -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-speed" class="text-slate-300 font-medium">Velocidad / Tempo</label>
+                                <span id="val-speed" class="font-mono font-bold text-daw-accent">1.00x</span>
+                            </div>
+                            <input id="ctrl-speed" type="range" min="0.5" max="1.5" step="0.01" value="1.0" class="w-full">
+                        </div>
+
+                        <!-- Formante / Brillo Vocal -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-formant" class="text-slate-300 font-medium">Formante / Brillo Vocal</label>
+                                <span id="val-formant" class="font-mono font-bold text-daw-accent">0 dB</span>
+                            </div>
+                            <input id="ctrl-formant" type="range" min="-12" max="12" step="0.5" value="0" class="w-full">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MÓDULO 2: Engrosamiento Vocal (Armonías, Doblaje y Coro) -->
+            <div class="bg-daw-panel border border-daw-border rounded-2xl p-4 flex flex-col justify-between space-y-4">
+                <div>
+                    <div class="flex items-center justify-between border-b border-daw-border pb-2.5 mb-3.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-daw-purple"></span>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-white">2. Armonías, Doblaje & Coro</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-purple-400">THICKENER</span>
+                    </div>
+
+                    <div class="space-y-4">
+                        <!-- Doblaje / Voces Duplicadas (ADT) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-doubler" class="text-slate-300 font-medium">Doblaje / Voces Duplicadas</label>
+                                <span id="val-doubler" class="font-mono font-bold text-purple-400">0%</span>
+                            </div>
+                            <input id="ctrl-doubler" type="range" min="0" max="100" step="1" value="0" class="w-full slider-purple">
+                        </div>
+
+                        <!-- Coro (Chorus) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-chorus" class="text-slate-300 font-medium">Coro Estéreo (Chorus)</label>
+                                <span id="val-chorus" class="font-mono font-bold text-purple-400">0%</span>
+                            </div>
+                            <input id="ctrl-chorus" type="range" min="0" max="100" step="1" value="0" class="w-full slider-purple">
+                        </div>
+
+                        <!-- Intervalo de Armonizador -->
+                        <div>
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <label for="ctrl-harmony-interval" class="text-slate-300 font-medium">Intervalo de Armonía</label>
+                                <select id="ctrl-harmony-interval" class="bg-daw-card border border-daw-border text-purple-300 text-[11px] font-mono rounded-lg px-2 py-1 focus:outline-none focus:border-daw-purple">
+                                    <option value="4">+3ª Mayor (+4 st)</option>
+                                    <option value="3">+3ª Menor (+3 st)</option>
+                                    <option value="7" selected>+5ª Justa (+7 st)</option>
+                                    <option value="12">+1 Octava (+12 st)</option>
+                                    <option value="-12">-1 Octava (-12 st)</option>
+                                    <option value="-5">-4ª Grave (-5 st)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Mezcla de Armonizador -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-harmony-mix" class="text-slate-300 font-medium">Nivel de Voz Armónica</label>
+                                <span id="val-harmony-mix" class="font-mono font-bold text-purple-400">0%</span>
+                            </div>
+                            <input id="ctrl-harmony-mix" type="range" min="0" max="100" step="1" value="0" class="w-full slider-purple">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MÓDULO 3: Vibrato y Saturación Armónica -->
+            <div class="bg-daw-panel border border-daw-border rounded-2xl p-4 flex flex-col justify-between space-y-4">
+                <div>
+                    <div class="flex items-center justify-between border-b border-daw-border pb-2.5 mb-3.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-daw-pink"></span>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-white">3. Vibrato & Saturación</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-pink-400">MOD / DRIVE</span>
+                    </div>
+
+                    <div class="space-y-4">
+                        <!-- Profundidad de Vibrato -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-vib-depth" class="text-slate-300 font-medium">Profundidad de Vibrato</label>
+                                <span id="val-vib-depth" class="font-mono font-bold text-pink-400">0%</span>
+                            </div>
+                            <input id="ctrl-vib-depth" type="range" min="0" max="100" step="1" value="0" class="w-full slider-pink">
+                        </div>
+
+                        <!-- Velocidad de Vibrato (Hz) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-vib-rate" class="text-slate-300 font-medium">Velocidad Vibrato (Rate)</label>
+                                <span id="val-vib-rate" class="font-mono font-bold text-pink-400">5.5 Hz</span>
+                            </div>
+                            <input id="ctrl-vib-rate" type="range" min="1" max="14" step="0.1" value="5.5" class="w-full slider-pink">
+                        </div>
+
+                        <!-- Saturación / Calidez Analógica -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-saturation" class="text-slate-300 font-medium">Saturación / Calidez Tubo</label>
+                                <span id="val-saturation" class="font-mono font-bold text-pink-400">0%</span>
+                            </div>
+                            <input id="ctrl-saturation" type="range" min="0" max="100" step="1" value="0" class="w-full slider-pink">
+                        </div>
+
+                        <!-- Modulación Creativa (Filtro / Ring Mod) -->
+                        <div>
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <label for="ctrl-fx-mode" class="text-slate-300 font-medium">Filtro / Modulador FX</label>
+                                <select id="ctrl-fx-mode" class="bg-daw-card border border-daw-border text-pink-300 text-[11px] font-mono rounded-lg px-2 py-1 focus:outline-none focus:border-daw-pink">
+                                    <option value="none" selected>Desactivado (Limpio)</option>
+                                    <option value="radio">Radio / Teléfono</option>
+                                    <option value="megaphone">Megáfono Saturado</option>
+                                    <option value="robot">Robot (Ring Mod 45Hz)</option>
+                                    <option value="lofi">Lo-Fi Cálido</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MÓDULO 4: Espacio, Reverberación y Eco (Delay) -->
+            <div class="bg-daw-panel border border-daw-border rounded-2xl p-4 flex flex-col justify-between space-y-4">
+                <div>
+                    <div class="flex items-center justify-between border-b border-daw-border pb-2.5 mb-3.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-daw-green"></span>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-white">4. Reverberación & Eco</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-emerald-400">SPACE FX</span>
+                    </div>
+
+                    <div class="space-y-4">
+                        <!-- Mezcla de Reverberación -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-reverb-mix" class="text-slate-300 font-medium">Reverberación (Mix)</label>
+                                <span id="val-reverb-mix" class="font-mono font-bold text-emerald-400">15%</span>
+                            </div>
+                            <input id="ctrl-reverb-mix" type="range" min="0" max="100" step="1" value="15" class="w-full slider-green">
+                        </div>
+
+                        <!-- Tamaño de Sala Reverb -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-reverb-size" class="text-slate-300 font-medium">Tamaño de Sala (Decay)</label>
+                                <span id="val-reverb-size" class="font-mono font-bold text-emerald-400">1.8 s</span>
+                            </div>
+                            <input id="ctrl-reverb-size" type="range" min="0.4" max="5.0" step="0.1" value="1.8" class="w-full slider-green">
+                        </div>
+
+                        <!-- Eco / Delay Tiempo -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <label for="ctrl-delay-time" class="text-slate-300 font-medium">Eco / Delay (Tiempo)</label>
+                                <span id="val-delay-time" class="font-mono font-bold text-emerald-400">280 ms</span>
+                            </div>
+                            <input id="ctrl-delay-time" type="range" min="50" max="900" step="10" value="280" class="w-full slider-green">
+                        </div>
+
+                        <!-- Eco / Delay Mezcla y Feedback -->
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <div class="flex justify-between text-[11px] mb-1">
+                                    <label for="ctrl-delay-mix" class="text-slate-300">Eco Mix</label>
+                                    <span id="val-delay-mix" class="font-mono font-bold text-emerald-400">0%</span>
+                                </div>
+                                <input id="ctrl-delay-mix" type="range" min="0" max="85" step="1" value="0" class="w-full slider-green">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] mb-1">
+                                    <label for="ctrl-delay-fb" class="text-slate-300">Feedback</label>
+                                    <span id="val-delay-fb" class="font-mono font-bold text-emerald-400">35%</span>
+                                </div>
+                                <input id="ctrl-delay-fb" type="range" min="0" max="80" step="1" value="35" class="w-full slider-green">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Footer Informativo -->
+    <footer class="border-t border-daw-border/60 py-3 px-4 text-center text-[11px] text-slate-500">
+        Vocal Studio Pro • Motor DSP Web Audio API con Granular Pitch-Shifter, Armonizador Paralelo, ADT Doubler y Exportación WAV Offline.
+    </footer>
+
+    <script>
+        /**
+         * VOCAL STUDIO PRO — Motor DSP de Producción Vocal en Tiempo Real
+         * Implementa procesamiento granular de pitch-shifting sin alterar velocidad,
+         * armonizador paralelo, ADT doubler, coro estéreo, vibrato LFO, saturación,
+         * reverberación algorítmica y renderizado WAV offline.
+         */
+
+        // =========================================================================
+        // 1. UTILIDAD DE GRANULAR PITCH SHIFTER (Tiempo Real y Offline)
+        // =========================================================================
+        class GranularPitchShifter {
+            constructor(bufferSize = 4096, sampleRate = 44100) {
+                this.bufferSize = bufferSize;
+                this.sampleRate = sampleRate;
+                this.ringBufferL = new Float32Array(bufferSize);
+                this.ringBufferR = new Float32Array(bufferSize);
+                this.writePos = 0;
+
+                // Dos cabezales de lectura desfasados 180° con ventana Hann (crossfade suave)
+                this.grainSize = 2048;
+                this.phaseA = 0;
+                this.phaseB = 0.5;
+                this.pitchRatio = 1.0;
+            }
+
+            setPitchSemitones(semitones) {
+                this.pitchRatio = Math.pow(2, semitones / 12);
+            }
+
+            processBlock(inL, inR, outL, outR) {
+                const len = inL.length;
+                const ratio = this.pitchRatio;
+
+                // Bypass limpio si pitchRatio es 1.0 (0 semitonos)
+                if (Math.abs(ratio - 1.0) < 0.0005) {
+                    outL.set(inL);
+                    outR.set(inR);
+                    for (let i = 0; i < len; i++) {
+                        this.ringBufferL[this.writePos] = inL[i];
+                        this.ringBufferR[this.writePos] = inR[i];
+                        this.writePos = (this.writePos + 1) & (this.bufferSize - 1);
+                    }
+                    return;
+                }
+
+                const phaseStep = (1.0 - ratio) / this.grainSize;
+
+                for (let i = 0; i < len; i++) {
+                    // Escribir muestra entrante en el buffer circular
+                    this.ringBufferL[this.writePos] = inL[i];
+                    this.ringBufferR[this.writePos] = inR[i];
+
+                    // Actualizar fases de los dos granos
+                    this.phaseA += phaseStep;
+                    this.phaseB += phaseStep;
+
+                    if (this.phaseA >= 1.0) this.phaseA -= 1.0;
+                    if (this.phaseA < 0.0) this.phaseA += 1.0;
+                    if (this.phaseB >= 1.0) this.phaseB -= 1.0;
+                    if (this.phaseB < 0.0) this.phaseB += 1.0;
+
+                    // Ventana triangular/Hann para evitar clics en los bordes del grano
+                    const winA = 0.5 * (1.0 - Math.cos(2.0 * Math.PI * this.phaseA));
+                    const winB = 0.5 * (1.0 - Math.cos(2.0 * Math.PI * this.phaseB));
+
+                    const delayA = this.phaseA * this.grainSize;
+                    const delayB = this.phaseB * this.grainSize;
+
+                    const sampleAL = this.readInterpolated(this.ringBufferL, this.writePos - delayA);
+                    const sampleAR = this.readInterpolated(this.ringBufferR, this.writePos - delayA);
+
+                    const sampleBL = this.readInterpolated(this.ringBufferL, this.writePos - delayB);
+                    const sampleBR = this.readInterpolated(this.ringBufferR, this.writePos - delayB);
+
+                    outL[i] = sampleAL * winA + sampleBL * winB;
+                    outR[i] = sampleAR * winA + sampleBR * winB;
+
+                    this.writePos = (this.writePos + 1) & (this.bufferSize - 1);
+                }
+            }
+
+            readInterpolated(buffer, pos) {
+                const mask = this.bufferSize - 1;
+                while (pos < 0) pos += this.bufferSize;
+                const idx0 = Math.floor(pos) & mask;
+                const idx1 = (idx0 + 1) & mask;
+                const frac = pos - Math.floor(pos);
+                return buffer[idx0] * (1.0 - frac) + buffer[idx1] * frac;
+            }
+        }
+
+        // =========================================================================
+        // 2. ESTADO GLOBAL DE LA APLICACIÓN Y PARÁMETROS DSP
+        // =========================================================================
+        const state = {
+            audioCtx: null,
+            audioBuffer: null,
+            sourceNode: null,
+            isPlaying: false,
+            isLooping: true,
+            startTime: 0,
+            pauseOffset: 0,
+            trackName: 'Pista Demo Vocal (Sintetizada)',
+
+            // Parámetros de control en tiempo real
+            params: {
+                pitch: 0,             // -12 a +12 semitonos
+                detune: 0,            // -50 a +50 cents
+                speed: 1.0,           // 0.5x a 1.5x
+                formant: 0,           // -12 a +12 dB (EQ Formant/Presence)
+                doubler: 0,           // 0 a 100%
+                chorus: 0,            // 0 a 100%
+                harmonyInterval: 7,   // semitonos (+7 = 5ta justa)
+                harmonyMix: 0,        // 0 a 100%
+                vibDepth: 0,          // 0 a 100%
+                vibRate: 5.5,         // Hz
+                saturation: 0,        // 0 a 100%
+                fxMode: 'none',       // none, radio, megaphone, robot, lofi
+                reverbMix: 15,        // 0 a 100%
+                reverbSize: 1.8,      // 0.4 a 5.0 s
+                delayTime: 280,       // 50 a 900 ms
+                delayMix: 0,          // 0 a 85%
+                delayFb: 35,          // 0 a 80%
+                masterGain: 0.95      // 0 a 1.5
+            },
+
+            // Referencias a nodos Web Audio activos
+            nodes: {}
+        };
+
+        // =========================================================================
+        // 3. GENERADOR DE PISTA VOCAL / MUSICAL DE DEMOSTRACIÓN SINTETIZADA
+        // =========================================================================
+        function generateDemoVocalBuffer(ctx) {
+            const sampleRate = ctx.sampleRate;
+            const duration = 12.0; // 12 segundos en bucle musical
+            const totalSamples = Math.floor(sampleRate * duration);
+            const buffer = ctx.createBuffer(2, totalSamples, sampleRate);
+            const L = buffer.getChannelData(0);
+            const R = buffer.getChannelData(1);
+
+            // Melodía vocal expresiva (notas en Hz) con formantes vocálicos ("Aah - Ooh - Eeh")
+            const melody = [
+                { time: 0.0, dur: 1.4, freq: 261.63, vowel: 'a' }, // C4
+                { time: 1.5, dur: 1.4, freq: 329.63, vowel: 'e' }, // E4
+                { time: 3.0, dur: 1.4, freq: 392.00, vowel: 'o' }, // G4
+                { time: 4.5, dur: 1.4, freq: 440.00, vowel: 'a' }, // A4
+                { time: 6.0, dur: 1.4, freq: 392.00, vowel: 'i' }, // G4
+                { time: 7.5, dur: 1.4, freq: 349.23, vowel: 'o' }, // F4
+                { time: 9.0, dur: 1.4, freq: 329.63, vowel: 'e' }, // E4
+                { time: 10.5, dur: 1.4, freq: 261.63, vowel: 'a' } // C4
+            ];
+
+            // Frecuencias formantes aproximadas para simular tracto vocal humano
+            const vowels = {
+                a: [730, 1090, 2440],
+                e: [530, 1840, 2480],
+                i: [270, 2290, 3010],
+                o: [570, 840, 2410]
+            };
+
+            // Acordes cálidos de acompañamiento muy suaves de fondo
+            const chords = [
+                { time: 0.0, dur: 3.0, freqs: [130.81, 196.00, 246.94] }, // Cmaj7
+                { time: 3.0, dur: 3.0, freqs: [110.00, 164.81, 220.00] }, // Am
+                { time: 6.0, dur: 3.0, freqs: [87.31, 130.81, 174.61] },  // Fmaj
+                { time: 9.0, dur: 3.0, freqs: [98.00, 146.83, 196.00] }   // G
+            ];
+
+            for (let i = 0; i < totalSamples; i++) {
+                const t = i / sampleRate;
+                let vocalSample = 0;
+
+                // Síntesis de voz solista con armónicos ricos y filtro de formantes
+                for (let n = 0; n < melody.length; n++) {
+                    const note = melody[n];
+                    if (t >= note.time && t < note.time + note.dur) {
+                        const localT = t - note.time;
+                        // Envolvente ADSR suave
+                        const attack = Math.min(1.0, localT / 0.12);
+                        const release = Math.min(1.0, (note.dur - localT) / 0.18);
+                        const env = attack * release;
+
+                        // Ligero vibrato natural en notas largas
+                        const naturalVib = Math.sin(2 * Math.PI * 5.2 * localT) * 2.2 * Math.min(1, localT / 0.5);
+                        const f0 = note.freq + naturalVib;
+
+                        // Pulso glotal (sierra suavizada) + formantes resonantes
+                        const fFormants = vowels[note.vowel];
+                        let glottal = 0;
+                        for (let h = 1; h <= 14; h++) {
+                            const harmFreq = f0 * h;
+                            // Atenuación espectral glotal (-12dB/oct) + realce alrededor de formantes
+                            let gain = 1.0 / Math.pow(h, 1.15);
+                            for (let fk = 0; fk < 3; fk++) {
+                                const dist = Math.abs(harmFreq - fFormants[fk]);
+                                gain += 1.6 * Math.exp(-(dist * dist) / (2 * 140 * 140));
+                            }
+                            glottal += gain * Math.sin(2 * Math.PI * harmFreq * t);
+                        }
+                        vocalSample += glottal * env * 0.16;
+                    }
+                }
+
+                // Pad musical de acompañamiento suave
+                let padSample = 0;
+                for (let c = 0; c < chords.length; c++) {
+                    const ch = chords[c];
+                    if (t >= ch.time && t < ch.time + ch.dur) {
+                        const localT = t - ch.time;
+                        const env = Math.min(1, localT / 0.3) * Math.min(1, (ch.dur - localT) / 0.3);
+                        for (let f of ch.freqs) {
+                            padSample += Math.sin(2 * Math.PI * f * t) * 0.035 * env;
+                        }
+                    }
+                }
+
+                // Voz centrada + pad ligeramente abierto en estéreo
+                L[i] = vocalSample + padSample * 0.9;
+                R[i] = vocalSample + padSample * 1.1;
+            }
+
+            return buffer;
+        }
+
+        // =========================================================================
+        // 4. GENERADORES DE CURVAS Y RESPUESTAS AL IMPULSO (DSP)
+        // =========================================================================
+        function makeDistortionCurve(amount) {
+            const k = amount * 1.8;
+            const nSamples = 44100;
+            const curve = new Float32Array(nSamples);
+            if (k <= 0.1) {
+                for (let i = 0; i < nSamples; ++i) {
+                    curve[i] = (i * 2) / nSamples - 1;
+                }
+                return curve;
+            }
+            const deg = Math.PI / 180;
+            for (let i = 0; i < nSamples; ++i) {
+                const x = (i * 2) / nSamples - 1;
+                curve[i] = ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
+            }
+            return curve;
+        }
+
+        function createImpulseResponse(ctx, duration = 1.8, decay = 2.5) {
+            const rate = ctx.sampleRate;
+            const length = Math.max(1, Math.floor(rate * duration));
+            const impulse = ctx.createBuffer(2, length, rate);
+            const left = impulse.getChannelData(0);
+            const right = impulse.getChannelData(1);
+
+            for (let i = 0; i < length; i++) {
+                const n = i / length;
+                const env = Math.pow(1 - n, decay);
+                left[i] = (Math.random() * 2 - 1) * env;
+                right[i] = (Math.random() * 2 - 1) * env;
+            }
+            return impulse;
+        }
+
+        // =========================================================================
+        // 5. CONSTRUCCIÓN DEL GRAFO DE AUDIO EN TIEMPO REAL (WEB AUDIO API)
+        // =========================================================================
+        function initAudioContext() {
+            if (!state.audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                state.audioCtx = new AudioCtx();
+            }
+            if (state.audioCtx.state === 'suspended') {
+                state.audioCtx.resume();
+            }
+        }
+
+        function buildAudioGraph(ctx, destinationNode, isOffline = false) {
+            const p = state.params;
+
+            // 1. Nodo de entrada principal
+            const inputGain = ctx.createGain();
+            inputGain.gain.value = 1.0;
+
+            // 2. Pitch Shifter Granular Principal + Armonizador Paralelo
+            // Usamos ScriptProcessorNode (4096 samples) para compatibilidad universal en Web Audio y OfflineAudioContext
+            const mainShifter = new GranularPitchShifter(8192, ctx.sampleRate);
+            mainShifter.setPitchSemitones(p.pitch + p.detune / 100);
+
+            const harmonyShifter = new GranularPitchShifter(8192, ctx.sampleRate);
+            harmonyShifter.setPitchSemitones(p.pitch + p.harmonyInterval);
+
+            const pitchProcessor = ctx.createScriptProcessor(2048, 2, 2);
+            let currentHarmonyMix = p.harmonyMix / 100;
+
+            pitchProcessor.onaudioprocess = (e) => {
+                const inL = e.inputBuffer.getChannelData(0);
+                const inR = e.inputBuffer.getChannelData(1);
+                const outL = e.outputBuffer.getChannelData(0);
+                const outR = e.outputBuffer.getChannelData(1);
+
+                const tempMainL = new Float32Array(inL.length);
+                const tempMainR = new Float32Array(inR.length);
+                mainShifter.processBlock(inL, inR, tempMainL, tempMainR);
+
+                if (currentHarmonyMix > 0.005) {
+                    const tempHarmL = new Float32Array(inL.length);
+                    const tempHarmR = new Float32Array(inR.length);
+                    harmonyShifter.processBlock(inL, inR, tempHarmL, tempHarmR);
+
+                    for (let i = 0; i < inL.length; i++) {
+                        outL[i] = tempMainL[i] + tempHarmL[i] * currentHarmonyMix * 0.85;
+                        outR[i] = tempMainR[i] + tempHarmR[i] * currentHarmonyMix * 0.85;
+                    }
+                } else {
+                    outL.set(tempMainL);
+                    outR.set(tempMainR);
+                }
+            };
+
+            // 3. Vibrato (Delay Modulado por LFO)
+            const vibratoDelay = ctx.createDelay(0.1);
+            vibratoDelay.delayTime.value = 0.015;
+
+            const vibratoLFO = ctx.createOscillator();
+            vibratoLFO.type = 'sine';
+            vibratoLFO.frequency.value = p.vibRate;
+
+            const vibratoDepthGain = ctx.createGain();
+            vibratoDepthGain.gain.value = (p.vibDepth / 100) * 0.0045;
+
+            vibratoLFO.connect(vibratoDepthGain);
+            vibratoDepthGain.connect(vibratoDelay.delayTime);
+            vibratoLFO.start(0);
+
+            // 4. Formante / Brillo Vocal (Filtro Peaking / HighShelf)
+            const formantFilter = ctx.createBiquadFilter();
+            formantFilter.type = 'peaking';
+            formantFilter.frequency.value = 2600;
+            formantFilter.Q.value = 1.2;
+            formantFilter.gain.value = p.formant;
+
+            // 5. Efectos Creativos (Filtro Radio/Megáfono/LoFi + Ring Modulator Robot)
+            const fxFilter = ctx.createBiquadFilter();
+            fxFilter.type = 'allpass';
+            fxFilter.frequency.value = 1000;
+
+            const ringModCarrier = ctx.createOscillator();
+            ringModCarrier.type = 'sine';
+            ringModCarrier.frequency.value = 45;
+            ringModCarrier.start(0);
+
+            const ringModDepth = ctx.createGain();
+            ringModDepth.gain.value = 0.0; // 0 = bypass, >0 = robot modulation
+
+            const ringModVCA = ctx.createGain();
+            ringModVCA.gain.value = 1.0;
+
+            ringModCarrier.connect(ringModDepth);
+            ringModDepth.connect(ringModVCA.gain);
+
+            // 6. Saturación / Calidez Analógica (WaveShaper)
+            const waveShaper = ctx.createWaveShaper();
+            waveShaper.oversample = '2x';
+            waveShaper.curve = makeDistortionCurve(p.saturation);
+
+            // 7. Engrosamiento Vocal: Doblaje (ADT Doubler) y Coro Estéreo (Chorus)
+            const dryVoiceGain = ctx.createGain();
+            dryVoiceGain.gain.value = 1.0;
+
+            // ADT Doubler (retardo corto estéreo de ~24ms con micro-modulación)
+            const doublerDelayL = ctx.createDelay(0.1);
+            const doublerDelayR = ctx.createDelay(0.1);
+            doublerDelayL.delayTime.value = 0.021;
+            doublerDelayR.delayTime.value = 0.029;
+
+            const doublerLFO = ctx.createOscillator();
+            doublerLFO.frequency.value = 0.7;
+            const doublerLFOGain = ctx.createGain();
+            doublerLFOGain.gain.value = 0.0018;
+            doublerLFO.connect(doublerLFOGain);
+            doublerLFOGain.connect(doublerDelayL.delayTime);
+            doublerLFO.start(0);
+
+            const doublerMerger = ctx.createChannelMerger(2);
+            const doublerGain = ctx.createGain();
+            doublerGain.gain.value = (p.doubler / 100) * 0.75;
+
+            doublerDelayL.connect(doublerMerger, 0, 0);
+            doublerDelayR.connect(doublerMerger, 0, 1);
+            doublerMerger.connect(doublerGain);
+
+            // Chorus Estéreo
+            const chorusDelay = ctx.createDelay(0.1);
+            chorusDelay.delayTime.value = 0.018;
+            const chorusLFO = ctx.createOscillator();
+            chorusLFO.frequency.value = 1.6;
+            const chorusDepth = ctx.createGain();
+            chorusDepth.gain.value = 0.005;
+            chorusLFO.connect(chorusDepth);
+            chorusDepth.connect(chorusDelay.delayTime);
+            chorusLFO.start(0);
+
+            const chorusGain = ctx.createGain();
+            chorusGain.gain.value = (p.chorus / 100) * 0.8;
+            chorusDelay.connect(chorusGain);
+
+            // Bus de suma vocal antes de efectos espaciales
+            const vocalBus = ctx.createGain();
+            vocalBus.gain.value = 1.0;
+
+            // 8. Eco / Delay Estéreo con Feedback
+            const delayNode = ctx.createDelay(2.0);
+            delayNode.delayTime.value = p.delayTime / 1000;
+
+            const delayFeedback = ctx.createGain();
+            delayFeedback.gain.value = p.delayFb / 100;
+
+            const delayFilter = ctx.createBiquadFilter();
+            delayFilter.type = 'lowpass';
+            delayFilter.frequency.value = 3800; // Eco cálido tipo cinta
+
+            const delayWetGain = ctx.createGain();
+            delayWetGain.gain.value = p.delayMix / 100;
+
+            delayNode.connect(delayFilter);
+            delayFilter.connect(delayFeedback);
+            delayFeedback.connect(delayNode);
+            delayFilter.connect(delayWetGain);
+
+            // 9. Reverberación Convolutiva Algorítmica
+            const convolver = ctx.createConvolver();
+            convolver.buffer = createImpulseResponse(ctx, p.reverbSize, 2.4);
+
+            const reverbWetGain = ctx.createGain();
+            reverbWetGain.gain.value = (p.reverbMix / 100) * 1.15;
+
+            convolver.connect(reverbWetGain);
+
+            // 10. Salida Master y Analizadores (si es tiempo real)
+            const masterGain = ctx.createGain();
+            masterGain.gain.value = p.masterGain;
+
+            // Conexión en cadena
+            inputGain.connect(pitchProcessor);
+            pitchProcessor.connect(vibratoDelay);
+            vibratoDelay.connect(formantFilter);
+            formantFilter.connect(fxFilter);
+            fxFilter.connect(ringModVCA);
+            ringModVCA.connect(waveShaper);
+
+            // Ramificación de engrosamiento
+            waveShaper.connect(dryVoiceGain);
+            waveShaper.connect(doublerDelayL);
+            waveShaper.connect(doublerDelayR);
+            waveShaper.connect(chorusDelay);
+
+            dryVoiceGain.connect(vocalBus);
+            doublerGain.connect(vocalBus);
+            chorusGain.connect(vocalBus);
+
+            // Ramificación espacial (Dry + Delay + Reverb)
+            vocalBus.connect(masterGain);
+            vocalBus.connect(delayNode);
+            vocalBus.connect(convolver);
+
+            delayWetGain.connect(masterGain);
+            reverbWetGain.connect(masterGain);
+
+            masterGain.connect(destinationNode);
+
+            // Aplicar modo creativo inicial
+            applyCreativeFilterMode(p.fxMode, fxFilter, ringModDepth, ringModVCA);
+
+            return {
+                inputGain,
+                mainShifter,
+                harmonyShifter,
+                setHarmonyMix: (val) => { currentHarmonyMix = val; },
+                vibratoLFO,
+                vibratoDepthGain,
+                formantFilter,
+                fxFilter,
+                ringModDepth,
+                ringModVCA,
+                waveShaper,
+                doublerGain,
+                chorusGain,
+                delayNode,
+                delayFeedback,
+                delayWetGain,
+                convolver,
+                reverbWetGain,
+                masterGain,
+                cleanup: () => {
+                    try {
+                        vibratoLFO.stop();
+                        ringModCarrier.stop();
+                        doublerLFO.stop();
+                        chorusLFO.stop();
+                        pitchProcessor.disconnect();
+                    } catch (e) {}
+                }
+            };
+        }
+
+        function applyCreativeFilterMode(mode, fxFilter, ringModDepth, ringModVCA) {
+            ringModDepth.gain.value = 0.0;
+            ringModVCA.gain.value = 1.0;
+
+            switch (mode) {
+                case 'radio':
+                    fxFilter.type = 'bandpass';
+                    fxFilter.frequency.value = 1750;
+                    fxFilter.Q.value = 2.8;
+                    break;
+                case 'megaphone':
+                    fxFilter.type = 'bandpass';
+                    fxFilter.frequency.value = 1350;
+                    fxFilter.Q.value = 1.6;
+                    break;
+                case 'robot':
+                    fxFilter.type = 'allpass';
+                    ringModVCA.gain.value = 0.5;
+                    ringModDepth.gain.value = 0.5;
+                    break;
+                case 'lofi':
+                    fxFilter.type = 'lowpass';
+                    fxFilter.frequency.value = 2400;
+                    fxFilter.Q.value = 0.9;
+                    break;
+                default:
+                    fxFilter.type = 'allpass';
+                    fxFilter.frequency.value = 1000;
+                    fxFilter.Q.value = 0.7;
+                    break;
+            }
+        }
+
+        // =========================================================================
+        // 6. CONTROL DE REPRODUCCIÓN (PLAY, PAUSE, STOP, SEEK)
+        // =========================================================================
+        function setupAnalyzers(ctx) {
+            if (state.analyser) return;
+            state.analyser = ctx.createAnalyser();
+            state.analyser.fftSize = 1024;
+            state.analyser.smoothingTimeConstant = 0.82;
+
+            // Splitter para medidor VU estéreo L/R
+            state.splitter = ctx.createChannelSplitter(2);
+            state.analyserL = ctx.createAnalyser();
+            state.analyserR = ctx.createAnalyser();
+            state.analyserL.fftSize = 256;
+            state.analyserR.fftSize = 256;
+
+            state.analyser.connect(state.splitter);
+            state.splitter.connect(state.analyserL, 0);
+            state.splitter.connect(state.analyserR, 1);
+            state.analyser.connect(ctx.destination);
+        }
+
+        function playAudio() {
+            initAudioContext();
+            const ctx = state.audioCtx;
+            setupAnalyzers(ctx);
+
+            if (!state.audioBuffer) {
+                state.audioBuffer = generateDemoVocalBuffer(ctx);
+            }
+
+            if (state.isPlaying) return;
+
+            // Construir grafo DSP si no existe
+            if (state.nodes.cleanup) state.nodes.cleanup();
+            state.nodes = buildAudioGraph(ctx, state.analyser, false);
+
+            const source = ctx.createBufferSource();
+            source.buffer = state.audioBuffer;
+            source.loop = state.isLooping;
+            source.playbackRate.value = state.params.speed;
+
+            source.connect(state.nodes.inputGain);
+
+            const duration = state.audioBuffer.duration;
+            if (state.pauseOffset >= duration) state.pauseOffset = 0;
+
+            source.start(0, state.pauseOffset);
+            state.sourceNode = source;
+            state.startTime = ctx.currentTime - (state.pauseOffset / state.params.speed);
+            state.isPlaying = true;
+
+            source.onended = () => {
+                if (state.isPlaying && !state.isLooping) {
+                    stopAudio();
+                }
+            };
+
+            updateTransportUI();
+        }
+
+        function pauseAudio() {
+            if (!state.isPlaying || !state.sourceNode) return;
+            const elapsed = (state.audioCtx.currentTime - state.startTime) * state.params.speed;
+            state.pauseOffset = elapsed % state.audioBuffer.duration;
+
+            try {
+                state.sourceNode.stop();
+                state.sourceNode.disconnect();
+            } catch (e) {}
+
+            state.isPlaying = false;
+            updateTransportUI();
+        }
+
+        function stopAudio() {
+            if (state.sourceNode) {
+                try {
+                    state.sourceNode.stop();
+                    state.sourceNode.disconnect();
+                } catch (e) {}
+            }
+            state.isPlaying = false;
+            state.pauseOffset = 0;
+            updateTransportUI();
+            updateProgressDisplay(0, state.audioBuffer ? state.audioBuffer.duration : 0);
+        }
+
+        function seekTo(ratio) {
+            if (!state.audioBuffer) return;
+            const wasPlaying = state.isPlaying;
+            if (wasPlaying) {
+                try {
+                    state.sourceNode.stop();
+                    state.sourceNode.disconnect();
+                } catch (e) {}
+                state.isPlaying = false;
+            }
+            state.pauseOffset = Math.max(0, Math.min(state.audioBuffer.duration - 0.01, ratio * state.audioBuffer.duration));
+            updateProgressDisplay(state.pauseOffset, state.audioBuffer.duration);
+            if (wasPlaying) playAudio();
+        }
+
+        // =========================================================================
+        // 7. ACTUALIZACIÓN DE PARÁMETROS EN TIEMPO REAL Y PRESETS
+        // =========================================================================
+        function syncAllNodesWithState() {
+            const p = state.params;
+            const n = state.nodes;
+
+            // Actualizar etiquetas numéricas en UI
+            document.getElementById('val-pitch').textContent = `${p.pitch > 0 ? '+' : ''}${p.pitch} st`;
+            document.getElementById('val-detune').textContent = `${p.detune > 0 ? '+' : ''}${p.detune} cents`;
+            document.getElementById('val-speed').textContent = `${p.speed.toFixed(2)}x`;
+            document.getElementById('val-formant').textContent = `${p.formant > 0 ? '+' : ''}${p.formant} dB`;
+            document.getElementById('val-doubler').textContent = `${p.doubler}%`;
+            document.getElementById('val-chorus').textContent = `${p.chorus}%`;
+            document.getElementById('val-harmony-mix').textContent = `${p.harmonyMix}%`;
+            document.getElementById('val-vib-depth').textContent = `${p.vibDepth}%`;
+            document.getElementById('val-vib-rate').textContent = `${p.vibRate.toFixed(1)} Hz`;
+            document.getElementById('val-saturation').textContent = `${p.saturation}%`;
+            document.getElementById('val-reverb-mix').textContent = `${p.reverbMix}%`;
+            document.getElementById('val-reverb-size').textContent = `${p.reverbSize.toFixed(1)} s`;
+            document.getElementById('val-delay-time').textContent = `${p.delayTime} ms`;
+            document.getElementById('val-delay-mix').textContent = `${p.delayMix}%`;
+            document.getElementById('val-delay-fb').textContent = `${p.delayFb}%`;
+            document.getElementById('val-master-gain').textContent = `${Math.round(p.masterGain * 100)}%`;
+
+            if (!n || !n.mainShifter || !state.audioCtx) return;
+
+            const now = state.audioCtx.currentTime;
+            n.mainShifter.setPitchSemitones(p.pitch + p.detune / 100);
+            n.harmonyShifter.setPitchSemitones(p.pitch + p.harmonyInterval);
+            n.setHarmonyMix(p.harmonyMix / 100);
+
+            if (state.sourceNode && state.isPlaying) {
+                state.sourceNode.playbackRate.setTargetAtTime(p.speed, now, 0.03);
+            }
+
+            n.formantFilter.gain.setTargetAtTime(p.formant, now, 0.03);
+            n.vibratoLFO.frequency.setTargetAtTime(p.vibRate, now, 0.03);
+            n.vibratoDepthGain.gain.setTargetAtTime((p.vibDepth / 100) * 0.0045, now, 0.03);
+
+            n.waveShaper.curve = makeDistortionCurve(p.saturation);
+            applyCreativeFilterMode(p.fxMode, n.fxFilter, n.ringModDepth, n.ringModVCA);
+
+            n.doublerGain.gain.setTargetAtTime((p.doubler / 100) * 0.75, now, 0.03);
+            n.chorusGain.gain.setTargetAtTime((p.chorus / 100) * 0.8, now, 0.03);
+
+            n.delayNode.delayTime.setTargetAtTime(p.delayTime / 1000, now, 0.04);
+            n.delayFeedback.gain.setTargetAtTime(p.delayFb / 100, now, 0.03);
+            n.delayWetGain.gain.setTargetAtTime(p.delayMix / 100, now, 0.03);
+
+            n.reverbWetGain.gain.setTargetAtTime((p.reverbMix / 100) * 1.15, now, 0.03);
+            n.masterGain.gain.setTargetAtTime(p.masterGain, now, 0.03);
+        }
+
+        const PRESETS = {
+            'normal': {
+                pitch: 0, detune: 0, speed: 1.0, formant: 0,
+                doubler: 0, chorus: 0, harmonyInterval: 7, harmonyMix: 0,
+                vibDepth: 0, vibRate: 5.5, saturation: 0, fxMode: 'none',
+                reverbMix: 10, reverbSize: 1.5, delayTime: 280, delayMix: 0, delayFb: 30
+            },
+            'pop-studio': {
+                pitch: 0, detune: 4, speed: 1.0, formant: 4.5,
+                doubler: 48, chorus: 22, harmonyInterval: 4, harmonyMix: 28,
+                vibDepth: 12, vibRate: 5.4, saturation: 18, fxMode: 'none',
+                reverbMix: 26, reverbSize: 1.9, delayTime: 320, delayMix: 18, delayFb: 32
+            },
+            'choir-angel': {
+                pitch: 0, detune: 6, speed: 0.98, formant: 3.0,
+                doubler: 85, chorus: 78, harmonyInterval: 7, harmonyMix: 65,
+                vibDepth: 25, vibRate: 5.0, saturation: 10, fxMode: 'none',
+                reverbMix: 62, reverbSize: 3.6, delayTime: 420, delayMix: 30, delayFb: 45
+            },
+            'chipmunk': {
+                pitch: 7, detune: 12, speed: 1.12, formant: 8.0,
+                doubler: 25, chorus: 15, harmonyInterval: 12, harmonyMix: 20,
+                vibDepth: 18, vibRate: 7.5, saturation: 12, fxMode: 'none',
+                reverbMix: 18, reverbSize: 1.2, delayTime: 200, delayMix: 10, delayFb: 25
+            },
+            'demon': {
+                pitch: -7, detune: -15, speed: 0.92, formant: -9.5,
+                doubler: 65, chorus: 35, harmonyInterval: -12, harmonyMix: 55,
+                vibDepth: 22, vibRate: 3.2, saturation: 48, fxMode: 'none',
+                reverbMix: 45, reverbSize: 3.2, delayTime: 380, delayMix: 25, delayFb: 45
+            },
+            'radio': {
+                pitch: 0, detune: 0, speed: 1.0, formant: 6.0,
+                doubler: 0, chorus: 0, harmonyInterval: 7, harmonyMix: 0,
+                vibDepth: 0, vibRate: 5.5, saturation: 55, fxMode: 'radio',
+                reverbMix: 5, reverbSize: 0.8, delayTime: 180, delayMix: 0, delayFb: 20
+            },
+            'megaphone': {
+                pitch: 1, detune: 0, speed: 1.0, formant: 8.5,
+                doubler: 20, chorus: 0, harmonyInterval: 7, harmonyMix: 0,
+                vibDepth: 0, vibRate: 5.5, saturation: 85, fxMode: 'megaphone',
+                reverbMix: 22, reverbSize: 1.6, delayTime: 240, delayMix: 24, delayFb: 35
+            },
+            'robot': {
+                pitch: -2, detune: 0, speed: 1.0, formant: 2.0,
+                doubler: 45, chorus: 40, harmonyInterval: -12, harmonyMix: 35,
+                vibDepth: 0, vibRate: 5.5, saturation: 35, fxMode: 'robot',
+                reverbMix: 24, reverbSize: 1.5, delayTime: 190, delayMix: 20, delayFb: 40
+            },
+            'ethereal': {
+                pitch: 0, detune: 8, speed: 0.94, formant: 2.5,
+                doubler: 70, chorus: 65, harmonyInterval: 12, harmonyMix: 48,
+                vibDepth: 32, vibRate: 4.8, saturation: 8, fxMode: 'none',
+                reverbMix: 78, reverbSize: 4.5, delayTime: 480, delayMix: 45, delayFb: 55
+            },
+            'lofi': {
+                pitch: -1, detune: -18, speed: 0.95, formant: -4.0,
+                doubler: 35, chorus: 45, harmonyInterval: -5, harmonyMix: 15,
+                vibDepth: 42, vibRate: 3.6, saturation: 42, fxMode: 'lofi',
+                reverbMix: 30, reverbSize: 2.1, delayTime: 340, delayMix: 22, delayFb: 38
+            }
+        };
+
+        function applyPreset(name) {
+            const preset = PRESETS[name];
+            if (!preset) return;
+
+            Object.assign(state.params, preset);
+
+            // Actualizar inputs del DOM
+            document.getElementById('ctrl-pitch').value = preset.pitch;
+            document.getElementById('ctrl-detune').value = preset.detune;
+            document.getElementById('ctrl-speed').value = preset.speed;
+            document.getElementById('ctrl-formant').value = preset.formant;
+            document.getElementById('ctrl-doubler').value = preset.doubler;
+            document.getElementById('ctrl-chorus').value = preset.chorus;
+            document.getElementById('ctrl-harmony-interval').value = preset.harmonyInterval;
+            document.getElementById('ctrl-harmony-mix').value = preset.harmonyMix;
+            document.getElementById('ctrl-vib-depth').value = preset.vibDepth;
+            document.getElementById('ctrl-vib-rate').value = preset.vibRate;
+            document.getElementById('ctrl-saturation').value = preset.saturation;
+            document.getElementById('ctrl-fx-mode').value = preset.fxMode;
+            document.getElementById('ctrl-reverb-mix').value = preset.reverbMix;
+            document.getElementById('ctrl-reverb-size').value = preset.reverbSize;
+            document.getElementById('ctrl-delay-time').value = preset.delayTime;
+            document.getElementById('ctrl-delay-mix').value = preset.delayMix;
+            document.getElementById('ctrl-delay-fb').value = preset.delayFb;
+
+            // Regenerar impulso de reverb si cambió el tamaño
+            if (state.nodes.convolver && state.audioCtx) {
+                state.nodes.convolver.buffer = createImpulseResponse(state.audioCtx, preset.reverbSize, 2.4);
+            }
+
+            syncAllNodesWithState();
+
+            // Resaltar botón activo
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                if (btn.dataset.preset === name) {
+                    btn.className = 'preset-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-accent text-daw-bg border border-daw-accent transition';
+                } else {
+                    btn.className = 'preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-daw-card hover:bg-slate-800 text-slate-200 border border-daw-border transition';
+                }
+            });
+
+            showToast(`Preset aplicado: ${name.toUpperCase()}`);
+        }
+
+        // =========================================================================
+        // 8. CARGA DE ARCHIVOS DE AUDIO Y EXPORTACIÓN WAV OFFLINE
+        // =========================================================================
+        async function handleAudioFile(file) {
+            if (!file) return;
+            try {
+                initAudioContext();
+                stopAudio();
+                showToast(`Cargando "${file.name}"...`);
+
+                const arrayBuffer = await file.arrayBuffer();
+                const decoded = await state.audioCtx.decodeAudioData(arrayBuffer);
+
+                state.audioBuffer = decoded;
+                state.trackName = file.name;
+                state.pauseOffset = 0;
+
+                document.getElementById('track-title').textContent = file.name;
+                document.getElementById('track-meta').textContent = `${(decoded.sampleRate / 1000).toFixed(1)} kHz • ${decoded.numberOfChannels} ch • ${formatTime(decoded.duration)}`;
+                updateProgressDisplay(0, decoded.duration);
+
+                showToast('Pista cargada correctamente. ¡Pulsa Play!');
+            } catch (err) {
+                console.error(err);
+                showToast('Error al decodificar el archivo de audio.');
+            }
+        }
+
+        async function exportProcessedWav() {
+            initAudioContext();
+            if (!state.audioBuffer) {
+                state.audioBuffer = generateDemoVocalBuffer(state.audioCtx);
+            }
+
+            showToast('Renderizando audio procesado en WAV...');
+
+            const srcBuf = state.audioBuffer;
+            const speed = state.params.speed;
+            // Duración ajustada por velocidad + cola de reverberación/delay
+            const tailSeconds = Math.max(1.5, state.params.reverbSize * 0.8);
+            const outDuration = (srcBuf.duration / speed) + tailSeconds;
+            const sampleRate = srcBuf.sampleRate;
+            const totalFrames = Math.ceil(outDuration * sampleRate);
+
+            const offlineCtx = new OfflineAudioContext(2, totalFrames, sampleRate);
+            const graph = buildAudioGraph(offlineCtx, offlineCtx.destination, true);
+
+            const source = offlineCtx.createBufferSource();
+            source.buffer = srcBuf;
+            source.playbackRate.value = speed;
+            source.connect(graph.inputGain);
+            source.start(0);
+
+            const renderedBuffer = await offlineCtx.startRendering();
+            graph.cleanup();
+
+            const wavBlob = audioBufferToWavBlob(renderedBuffer);
+            const url = URL.createObjectURL(wavBlob);
+            const a = document.createElement('a');
+            const cleanName = state.trackName.replace(/\.[^/.]+$/, '');
+            a.href = url;
+            a.download = `${cleanName}_VocalStudioPro.wav`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('¡Archivo WAV exportado con éxito!');
+        }
+
+        function audioBufferToWavBlob(buffer) {
+            const numChannels = buffer.numberOfChannels;
+            const sampleRate = buffer.sampleRate;
+            const format = 1; // PCM
+            const bitDepth = 16;
+            const numSamples = buffer.length;
+            const dataSize = numSamples * numChannels * (bitDepth / 8);
+            const arrayBuffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(arrayBuffer);
+
+            const writeString = (offset, str) => {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, format, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * numChannels * (bitDepth / 8), true);
+            view.setUint16(32, numChannels * (bitDepth / 8), true);
+            view.setUint16(34, bitDepth, true);
+            writeString(36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            const channels = [];
+            for (let c = 0; c < numChannels; c++) {
+                channels.push(buffer.getChannelData(c));
+            }
+
+            let offset = 44;
+            for (let i = 0; i < numSamples; i++) {
+                for (let c = 0; c < numChannels; c++) {
+                    let sample = Math.max(-1, Math.min(1, channels[c][i]));
+                    sample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+                    view.setInt16(offset, sample, true);
+                    offset += 2;
+                }
+            }
+
+            return new Blob([arrayBuffer], { type: 'audio/wav' });
+        }
+
+        // =========================================================================
+        // 9. VISUALIZADOR EN TIEMPO REAL (CANVAS) Y MEDIDOR VU
+        // =========================================================================
+        const canvas = document.getElementById('visualizer-canvas');
+        const canvasCtx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function renderLoop() {
+            requestAnimationFrame(renderLoop);
+
+            // Actualizar barra de progreso si está reproduciendo
+            if (state.isPlaying && state.audioBuffer && state.audioCtx) {
+                const dur = state.audioBuffer.duration;
+                let current = (state.audioCtx.currentTime - state.startTime) * state.params.speed;
+                if (state.isLooping) {
+                    current = current % dur;
+                } else {
+                    current = Math.min(dur, current);
+                }
+                updateProgressDisplay(current, dur);
+            }
+
+            const w = canvas.width;
+            const h = canvas.height;
+            canvasCtx.clearRect(0, 0, w, h);
+
+            // Fondo rejilla estilo osciloscopio DAW
+            canvasCtx.strokeStyle = 'rgba(36, 44, 61, 0.45)';
+            canvasCtx.lineWidth = 1;
+            const gridCols = 12;
+            const gridRows = 4;
+            for (let i = 1; i < gridCols; i++) {
+                const x = (w / gridCols) * i;
+                canvasCtx.beginPath();
+                canvasCtx.moveTo(x, 0);
+                canvasCtx.lineTo(x, h);
+                canvasCtx.stroke();
+            }
+            for (let j = 1; j < gridRows; j++) {
+                const y = (h / gridRows) * j;
+                canvasCtx.beginPath();
+                canvasCtx.moveTo(0, y);
+                canvasCtx.lineTo(w, y);
+                canvasCtx.stroke();
+            }
+
+            if (!state.analyser || !state.isPlaying) {
+                // Línea de reposo suave
+                canvasCtx.strokeStyle = 'rgba(0, 240, 255, 0.35)';
+                canvasCtx.lineWidth = 2;
+                canvasCtx.beginPath();
+                canvasCtx.moveTo(0, h / 2);
+                canvasCtx.lineTo(w, h / 2);
+                canvasCtx.stroke();
+
+                document.getElementById('vu-left').style.height = '4%';
+                document.getElementById('vu-right').style.height = '4%';
+                return;
+            }
+
+            // 1. Espectro de Frecuencias (Barras Neón)
+            const freqCount = state.analyser.frequencyBinCount;
+            const freqData = new Uint8Array(freqCount);
+            state.analyser.getByteFrequencyData(freqData);
+
+            const usableBins = Math.floor(freqCount * 0.65);
+            const barWidth = w / usableBins;
+
+            for (let i = 0; i < usableBins; i++) {
+                const val = freqData[i] / 255;
+                const barHeight = val * h * 0.85;
+                const x = i * barWidth;
+                const y = h - barHeight;
+
+                const grad = canvasCtx.createLinearGradient(0, y, 0, h);
+                grad.addColorStop(0, 'rgba(0, 240, 255, 0.85)');
+                grad.addColorStop(0.6, 'rgba(157, 78, 221, 0.55)');
+                grad.addColorStop(1, 'rgba(255, 42, 133, 0.25)');
+
+                canvasCtx.fillStyle = grad;
+                canvasCtx.fillRect(x, y, Math.max(1, barWidth - 1.5), barHeight);
+            }
+
+            // 2. Osciloscopio de Forma de Onda Superpuesto
+            const timeData = new Uint8Array(freqCount);
+            state.analyser.getByteTimeDomainData(timeData);
+
+            canvasCtx.lineWidth = 2.2 * window.devicePixelRatio;
+            canvasCtx.strokeStyle = '#67f7ff';
+            canvasCtx.beginPath();
+
+            const sliceWidth = w / freqCount;
+            let xPos = 0;
+            for (let i = 0; i < freqCount; i++) {
+                const v = timeData[i] / 128.0;
+                const yPos = (v * h) / 2;
+                if (i === 0) canvasCtx.moveTo(xPos, yPos);
+                else canvasCtx.lineTo(xPos, yPos);
+                xPos += sliceWidth;
+            }
+            canvasCtx.stroke();
+
+            // 3. Actualizar Medidor VU Estéreo (L y R)
+            const bufL = new Uint8Array(state.analyserL.frequencyBinCount);
+            const bufR = new Uint8Array(state.analyserR.frequencyBinCount);
+            state.analyserL.getByteTimeDomainData(bufL);
+            state.analyserR.getByteTimeDomainData(bufR);
+
+            let peakL = 0, peakR = 0;
+            for (let i = 0; i < bufL.length; i++) {
+                const ampL = Math.abs(bufL[i] - 128) / 128;
+                const ampR = Math.abs(bufR[i] - 128) / 128;
+                if (ampL > peakL) peakL = ampL;
+                if (ampR > peakR) peakR = ampR;
+            }
+
+            const pctL = Math.min(100, Math.max(4, Math.pow(peakL, 0.65) * 115));
+            const pctR = Math.min(100, Math.max(4, Math.pow(peakR, 0.65) * 115));
+            document.getElementById('vu-left').style.height = `${pctL}%`;
+            document.getElementById('vu-right').style.height = `${pctR}%`;
+        }
+
+        // =========================================================================
+        // 10. UTILIDADES DE INTERFAZ Y EVENT LISTENERS
+        // =========================================================================
+        function formatTime(sec) {
+            if (!isFinite(sec) || sec < 0) sec = 0;
+            const mins = Math.floor(sec / 60);
+            const secs = Math.floor(sec % 60);
+            const tenths = Math.floor((sec % 1) * 10);
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+        }
+
+        function updateProgressDisplay(current, total) {
+            document.getElementById('time-current').textContent = formatTime(current);
+            document.getElementById('time-total').textContent = formatTime(total);
+            const pct = total > 0 ? (current / total) * 100 : 0;
+            document.getElementById('progress-bar').style.width = `${Math.min(100, Math.max(0, pct))}%`;
+        }
+
+        function updateTransportUI() {
+            const badge = document.getElementById('status-badge');
+            if (state.isPlaying) {
+                badge.textContent = 'PLAYING';
+                badge.className = 'px-2 py-1 rounded-md text-[10px] font-mono font-bold bg-daw-green/20 text-daw-green border border-daw-green/50 animate-pulse';
+            } else {
+                badge.textContent = state.pauseOffset > 0 ? 'PAUSED' : 'STOP';
+                badge.className = 'px-2 py-1 rounded-md text-[10px] font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700';
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Enlazar eventos al cargar la ventana
+        window.onload = () => {
+            // Botones de transporte
+            document.getElementById('btn-play').addEventListener('click', playAudio);
+            document.getElementById('btn-pause').addEventListener('click', pauseAudio);
+            document.getElementById('btn-stop').addEventListener('click', stopAudio);
+
+            document.getElementById('btn-loop').addEventListener('click', (e) => {
+                state.isLooping = !state.isLooping;
+                if (state.sourceNode) state.sourceNode.loop = state.isLooping;
+                const btn = e.currentTarget;
+                if (state.isLooping) {
+                    btn.className = 'w-11 h-11 rounded-xl bg-daw-accent/20 border border-daw-accent text-daw-accent flex items-center justify-center transition active:scale-95';
+                    showToast('Bucle (Loop) activado');
+                } else {
+                    btn.className = 'w-11 h-11 rounded-xl bg-daw-card border border-daw-border text-slate-400 flex items-center justify-center transition active:scale-95';
+                    showToast('Bucle (Loop) desactivado');
+                }
+            });
+
+            // Barra de progreso interactiva
+            document.getElementById('progress-container').addEventListener('click', (e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const ratio = (e.clientX - rect.left) / rect.width;
+                seekTo(ratio);
+            });
+
+            // Subida de archivo y botón Demo
+            document.getElementById('audio-upload').addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleAudioFile(e.target.files[0]);
+                }
+            });
+
+            document.getElementById('btn-load-demo').addEventListener('click', () => {
+                initAudioContext();
+                stopAudio();
+                state.audioBuffer = generateDemoVocalBuffer(state.audioCtx);
+                state.trackName = 'Pista Demo Vocal (Sintetizada)';
+                document.getElementById('track-title').textContent = state.trackName;
+                document.getElementById('track-meta').textContent = '44.1 kHz • Estéreo • 00:12.0';
+                updateProgressDisplay(0, state.audioBuffer.duration);
+                playAudio();
+                showToast('Pista Demo Vocal cargada y reproduciendo');
+            });
+
+            // Drag & Drop en toda la zona del reproductor
+            const dropZone = document.getElementById('drop-zone');
+            const dropOverlay = document.getElementById('drop-overlay');
+
+            ['dragenter', 'dragover'].forEach(evt => {
+                dropZone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    dropOverlay.classList.remove('hidden');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(evt => {
+                dropZone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    dropOverlay.classList.add('hidden');
+                });
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                const files = e.dataTransfer.files;
+                if (files && files[0]) handleAudioFile(files[0]);
+            });
+
+            // Reset y Exportación WAV
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                applyPreset('normal');
+                state.params.masterGain = 0.95;
+                document.getElementById('master-gain').value = 0.95;
+                syncAllNodesWithState();
+                showToast('Todos los moduladores restaurados');
+            });
+
+            document.getElementById('btn-export').addEventListener('click', exportProcessedWav);
+
+            // Presets
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+            });
+
+            // Sliders y Selectores en Tiempo Real
+            const bindSlider = (id, key, parser = parseFloat) => {
+                document.getElementById(id).addEventListener('input', (e) => {
+                    state.params[key] = parser(e.target.value);
+                    syncAllNodesWithState();
+                });
+            };
+
+            bindSlider('ctrl-pitch', 'pitch', parseInt);
+            bindSlider('ctrl-detune', 'detune', parseInt);
+            bindSlider('ctrl-speed', 'speed', parseFloat);
+            bindSlider('ctrl-formant', 'formant', parseFloat);
+            bindSlider('ctrl-doubler', 'doubler', parseInt);
+            bindSlider('ctrl-chorus', 'chorus', parseInt);
+            bindSlider('ctrl-harmony-mix', 'harmonyMix', parseInt);
+            bindSlider('ctrl-vib-depth', 'vibDepth', parseInt);
+            bindSlider('ctrl-vib-rate', 'vibRate', parseFloat);
+            bindSlider('ctrl-saturation', 'saturation', parseInt);
+            bindSlider('ctrl-reverb-mix', 'reverbMix', parseInt);
+            bindSlider('ctrl-delay-time', 'delayTime', parseInt);
+            bindSlider('ctrl-delay-mix', 'delayMix', parseInt);
+            bindSlider('ctrl-delay-fb', 'delayFb', parseInt);
+            bindSlider('master-gain', 'masterGain', parseFloat);
+
+            document.getElementById('ctrl-reverb-size').addEventListener('input', (e) => {
+                state.params.reverbSize = parseFloat(e.target.value);
+                if (state.nodes.convolver && state.audioCtx) {
+                    state.nodes.convolver.buffer = createImpulseResponse(state.audioCtx, state.params.reverbSize, 2.4);
+                }
+                syncAllNodesWithState();
+            });
+
+            document.getElementById('ctrl-harmony-interval').addEventListener('change', (e) => {
+                state.params.harmonyInterval = parseInt(e.target.value);
+                syncAllNodesWithState();
+            });
+
+            document.getElementById('ctrl-fx-mode').addEventListener('change', (e) => {
+                state.params.fxMode = e.target.value;
+                syncAllNodesWithState();
+            });
+
+            // Inicializar duración mostrada para la pista demo y arrancar loop visual
+            updateProgressDisplay(0, 12.0);
+            syncAllNodesWithState();
+            renderLoop();
+        };
+    </script>
+</body>
+</html>
