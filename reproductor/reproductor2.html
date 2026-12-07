@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="Reproductor mp3" content="yes">
+    <title>Reproductor mp3 con Moduladores</title>
+    <style>
+        :root {
+            --c-bg: #000;
+            --c-gris: #888;
+            --c-grismedio: #555;
+            --c-grisoscuro: #333;
+            --c-amarillo: #ffcc00;
+            --c-amarilloscuro: #e6b800;
+            --c-texto: #fff;
+        }
+
+        /* --- Personalización del Scrollbar --- */
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--c-amarillo) var(--c-grisoscuro);
+            box-sizing: border-box;
+        }
+
+        ::-webkit-scrollbar {
+            width: 10px;  
+            height: 10px; 
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--c-bg); 
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background-color: var(--c-amarillo);
+            border-radius: 10px;
+            border: 2px solid var(--c-bg); 
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background-color: var(--c-amarilloscuro); 
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            height: 100%; width: 100%;
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--c-bg);
+            color: var(--c-texto);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 1. LISTA DE CANCIONES (ARRIBA EN VERTICAL) */
+        #top-section {
+            height: 36vh;
+            width: 100%;
+            overflow-y: auto;
+            background-color: var(--c-grisoscuro);
+            border-bottom: 1px solid #222;
+            position: relative;
+            z-index: 1;
+        }
+
+        #playlist { list-style: none; padding: 0; margin: 0; }
+        .track-item {
+            display: flex; align-items: center;
+            padding: 10px 15px; border-bottom: 1px solid #222;
+            cursor: pointer;
+        }
+        .track-item:hover { background-color: var(--c-amarilloscuro); color: white; }
+        .track-item.active { background-color: #000; color: var(--c-amarillo); }
+
+        .list-placeholder {
+            width: 45px;
+            height: 45px;
+            background-color: var(--c-amarillo);
+            border-radius: 50%;
+            margin-right: 12px;
+            flex-shrink: 0; 
+        }
+
+        .track-item img {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%; 
+            margin-right: 12px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        /* CONTENEDOR INFERIOR / DERECHO (BOTONERA + MODULADORES) */
+        #right-panel {
+            flex: 1;
+            height: 64vh;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            background-color: #000;
+            overflow: hidden;
+        }
+
+        #song-info {
+            height: 30px;
+            line-height: 30px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: bold;
+            color: var(--c-amarillo);
+            background: #080808;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: 0 10px;
+            flex-shrink: 0;
+        }
+
+        /* 2. BOTONERA CENTRAL (7 BOTONES) */
+        #button-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-evenly;
+            padding: 10px 5px;
+            background-color: #000;
+            border-bottom: 1px solid #222;
+            flex-shrink: 0;
+            gap: 4px;
+        }
+
+        .btn-circle {
+            width: 40px; height: 40px; border-radius: 20%;
+            border: none; background: var(--c-amarillo); color: var(--c-grismedio);
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.2s ease, transform 0.1s ease;
+        }
+
+        .btn-circle svg {
+            width: 24px; height: 24px;
+            fill: var(--c-grismedio);
+            transition: fill 0.2s ease;
+        }
+
+        .btn-circle:hover {
+            background: white;
+        }
+        
+        .btn-circle:hover svg {
+            fill: var(--c-gris);
+        }
+
+        .btn-circle.inactive-state {
+            background: var(--c-grisoscuro);
+        }
+
+        .btn-circle.inactive-state svg {
+            fill: var(--c-amarillo);
+        }
+
+        /* 3. PARTE DE ABAJO: LÍNEA DE TIEMPO Y 6 MODULADORES */
+        #bottom-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 8px 15px;
+            overflow-y: auto;
+            gap: 8px;
+        }
+
+        #progress-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid #222;
+        }
+
+        .time-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--c-amarillo);
+            padding: 0 2px;
+        }
+
+        #modulators-container {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            flex: 1;
+            gap: 8px;
+        }
+
+        .mod-row {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .mod-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--c-texto);
+        }
+
+        .mod-header span.mod-val {
+            color: var(--c-amarillo);
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 5px;
+            background: #333;
+            border-radius: 5px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px;
+            height: 12px;
+            background: var(--c-amarillo);
+            border-radius: 50%;
+            cursor: pointer;
+            border: 1px solid #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+        }
+
+        .hidden { display: none !important; }
+
+        /* PANTALLAS HORIZONTALES (LANDSCAPE) */
+        @media (orientation: landscape) and (min-width: 600px) {
+            body {
+                flex-direction: row;
+            }
+
+            /* Lado izquierdo: Lista de canciones */
+            #top-section {
+                width: 45%;
+                height: 100vh;
+                border-bottom: none;
+                border-right: 1px solid #222;
+            }
+
+            /* Lado derecho: Botonera arriba y moduladores abajo */
+            #right-panel {
+                width: 55%;
+                height: 100vh;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. LISTA DE CANCIONES -->
+    <div id="top-section">
+        <ul id="playlist"></ul>
+    </div>
+
+    <!-- PANEL INFERIOR (VERTICAL) / DERECHO (HORIZONTAL) -->
+    <div id="right-panel">
+        <div id="song-info">Carga la carpeta de música</div>
+
+        <!-- 2. BOTONERA DE 7 BOTONES -->
+        <div id="button-bar">
+            <!-- Botón 1: Canción anterior -->
+            <button class="btn-circle" id="prevTrack-btn" onclick="prevTrack()" title="Canción anterior">
+                <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+
+            <!-- Botón 2: Play / Pause -->
+            <button class="btn-circle" id="play-pause-btn" onclick="togglePlay()" title="Play / Pause">
+                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+
+            <!-- Botón 3: Canción siguiente -->
+            <button class="btn-circle" id="nextTrack-btn" onclick="nextTrack()" title="Canción siguiente">
+                <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6zm9-12v12h2V6z"/></svg>
+            </button>
+
+            <!-- Botón 4: Cargar música -->
+            <label class="btn-circle" title="Cargar música">
+                <input type="file" id="fileInput" accept="audio/*" webkitdirectory directory multiple style="display:none">
+                <svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+            </label>
+
+            <!-- Botón 5: Shuffle / Continuo -->
+            <button class="btn-circle" id="shuffle-btn" onclick="toggleShuffle()" title="Aleatorio / Continuo">
+                <svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+            </button>
+
+            <!-- Botón 6: Mute / Unmuted -->
+            <button class="btn-circle inactive-state" id="mute-btn" onclick="toggleMute()" title="Mute / Unmuted">
+                <svg id="mute-icon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+            </button>
+
+            <!-- Botón 7: Fullscreen -->
+            <button class="btn-circle inactive-state" id="fullscreen-btn" onclick="toggleFullscreen()" title="Pantalla completa">
+                <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+            </button>
+        </div>
+
+        <!-- 3. LÍNEA DE TIEMPO Y 6 MODULADORES -->
+        <div id="bottom-section">
+            <div id="progress-container">
+                <div class="time-info">
+                    <span id="current-time">0:00</span>
+                    <span id="duration-time">0:00</span>
+                </div>
+                <input type="range" id="seek-slider" value="0" max="100">
+            </div>
+
+            <div id="modulators-container">
+                <!-- 1. Tono / Pitch -->
+                <div class="mod-row">
+                    <div class="mod-header">
+                        <span>1. Tono / Pitch (Grave ↔ Ardilla)</span>
+                        <span class="mod-val" id="val-pitch" onclick="resetMod('pitch', 0)">0 st</span>
+                    </div>
+                    <input type="range" id="mod-pitch" min="-12" max="12" step="1" value="0">
+                </div>
+
+                <!-- 2. Velocidad / Tempo -->
+                <div class="mod-row">
+                    <div class="mod-header">
+                        <span>2. Velocidad / Tempo</span>
+                        <span class="mod-val" id="val-tempo" onclick="resetMod('tempo', 1)">1.00x</span>
+                    </div>
+                    <input type="range" id="mod-tempo" min="0.5" max="2.0" step="0.05" value="1.0">
+                </div>
+
+                <!-- 3. Coros -->
+                <div class="mod-row">
+                    <div class="mod-header">
+                        <span>3. Coros</span>
+                        <span class="mod-val" id="val-chorus" onclick="resetMod('chorus', 0)">0%</span>
+                    </div>
+                    <input type="range" id="mod-chorus" min="0" max="1" step="0.05" value="0">
+                </div>
+
+                <!-- 4. Vibrato -->
+                <div class="mod-row">
+                    <div class="mod-header">
+                        <span>4. Vibrato</span>
+                        <span class="mod-val" id="val-vibrato" onclick="resetMod('vibrato', 0)">0%</span>
+                    </div>
+                    <input type="range" id="mod-vibrato" min="0" max="1" step="0.05" value="0">
+                </div>
+
+                <!-- 5. Eco / Reverberación -->
+                <div class="mod-row">
+                    <div class="mod-header">
+                        <span>5. Eco / Reverberación</span>
+                        <span class="mod-val" id="val-reverb" onclick="resetMod('reverb', 0)">0%</span>
+                    </div>
+                    <input type="range" id="mod-reverb" min="0" max="1" step="0.05" value="0">
+                </div>
+
+                <!-- 6. Estéreo -->
+                <div class="mod-row">
+                    <div class="mod-header">
+                        <span>6. Estéreo (Left ↔ Right)</span>
+                        <span class="mod-val" id="val-stereo" onclick="resetMod('stereo', 0)">Centro</span>
+                    </div>
+                    <input type="range" id="mod-stereo" min="-1" max="1" step="0.05" value="0">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="audio-player"></audio>
+
+<script>
+    const audioPlayer = document.getElementById('audio-player');
+    const playPauseBtn = document.getElementById('play-pause-btn');
+    const shuffleBtn = document.getElementById('shuffle-btn');
+    const muteBtn = document.getElementById('mute-btn');
+    const muteIcon = document.getElementById('mute-icon');
+    const playlistElement = document.getElementById('playlist');
+    const songInfo = document.getElementById('song-info');
+    const seekSlider = document.getElementById('seek-slider');
+    const currentTimeEl = document.getElementById('current-time');
+    const durationTimeEl = document.getElementById('duration-time');
+
+    let tracks = [];
+    let currentIndex = 0;
+    let isShuffle = true;
+    let playbackQueue = [];
+
+    // =========================================================
+    // MOTOR DE AUDIO DSP (WEB AUDIO API)
+    // =========================================================
+    let audioCtx = null;
+    let sourceNode = null;
+    let pitchNode = null;
+    let chorusDelay, chorusOsc, chorusDepth, chorusWet;
+    let vibratoDelay, vibratoOsc, vibratoDepth;
+    let echoDelay, echoFeedback, echoWet, convolverNode, reverbWet;
+    let stereoPanner;
+
+    let currentPitchSemitones = 0;
+    let currentTempo = 1.0;
+
+    function initAudioEngine() {
+        if (audioCtx) return;
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        sourceNode = audioCtx.createMediaElementSource(audioPlayer);
+
+        // 1. Pitch Shifter (Semitonos)
+        const bufferSize = 4096;
+        pitchNode = audioCtx.createScriptProcessor(bufferSize, 2, 2);
+        const pitchBufferL = new Float32Array(bufferSize * 4);
+        const pitchBufferR = new Float32Array(bufferSize * 4);
+        let writeIdx = 0;
+        let phase = 0;
+
+        pitchNode.onaudioprocess = function(e) {
+            const inputL = e.inputBuffer.getChannelData(0);
+            const inputR = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : inputL;
+            const outputL = e.outputBuffer.getChannelData(0);
+            const outputR = e.outputBuffer.getChannelData(1);
+
+            if (currentPitchSemitones === 0) {
+                outputL.set(inputL);
+                outputR.set(inputR);
+                return;
+            }
+
+            const pitchRatio = Math.pow(2, currentPitchSemitones / 12);
+            const grainSize = 2048;
+            const rate = (1 - pitchRatio) / grainSize;
+            const bufLen = pitchBufferL.length;
+
+            for (let i = 0; i < bufferSize; i++) {
+                pitchBufferL[writeIdx] = inputL[i];
+                pitchBufferR[writeIdx] = inputR[i];
+
+                phase += rate;
+                if (phase >= 1.0) phase -= 1.0;
+                if (phase < 0.0) phase += 1.0;
+
+                const phase2 = (phase + 0.5) % 1.0;
+                const delay1 = phase * grainSize;
+                const delay2 = phase2 * grainSize;
+
+                const weight1 = 1.0 - Math.abs(2.0 * phase - 1.0);
+                const weight2 = 1.0 - Math.abs(2.0 * phase2 - 1.0);
+
+                let idx1 = (writeIdx - delay1 + bufLen) % bufLen;
+                let idx2 = (writeIdx - delay2 + bufLen) % bufLen;
+
+                const i1 = Math.floor(idx1), f1 = idx1 - i1, i1Next = (i1 + 1) % bufLen;
+                const i2 = Math.floor(idx2), f2 = idx2 - i2, i2Next = (i2 + 1) % bufLen;
+
+                const sL1 = pitchBufferL[i1] * (1 - f1) + pitchBufferL[i1Next] * f1;
+                const sL2 = pitchBufferL[i2] * (1 - f2) + pitchBufferL[i2Next] * f2;
+                outputL[i] = sL1 * weight1 + sL2 * weight2;
+
+                const sR1 = pitchBufferR[i1] * (1 - f1) + pitchBufferR[i1Next] * f1;
+                const sR2 = pitchBufferR[i2] * (1 - f2) + pitchBufferR[i2Next] * f2;
+                outputR[i] = sR1 * weight1 + sR2 * weight2;
+
+                writeIdx = (writeIdx + 1) % bufLen;
+            }
+        };
+
+        // 4. Vibrato
+        vibratoDelay = audioCtx.createDelay();
+        vibratoDelay.delayTime.value = 0.015;
+        vibratoOsc = audioCtx.createOscillator();
+        vibratoOsc.frequency.value = 5.5;
+        vibratoDepth = audioCtx.createGain();
+        vibratoDepth.gain.value = 0;
+        vibratoOsc.connect(vibratoDepth);
+        vibratoDepth.connect(vibratoDelay.delayTime);
+        vibratoOsc.start();
+
+        // 3. Coros
+        chorusDelay = audioCtx.createDelay();
+        chorusDelay.delayTime.value = 0.025;
+        chorusOsc = audioCtx.createOscillator();
+        chorusOsc.frequency.value = 1.2;
+        chorusDepth = audioCtx.createGain();
+        chorusDepth.gain.value = 0.004;
+        chorusWet = audioCtx.createGain();
+        chorusWet.gain.value = 0;
+        chorusOsc.connect(chorusDepth);
+        chorusDepth.connect(chorusDelay.delayTime);
+        chorusOsc.start();
+
+        // 5. Eco / Reverberación
+        echoDelay = audioCtx.createDelay();
+        echoDelay.delayTime.value = 0.28;
+        echoFeedback = audioCtx.createGain();
+        echoFeedback.gain.value = 0.35;
+        echoWet = audioCtx.createGain();
+        echoWet.gain.value = 0;
+        echoDelay.connect(echoFeedback);
+        echoFeedback.connect(echoDelay);
+
+        convolverNode = audioCtx.createConvolver();
+        const rate = audioCtx.sampleRate;
+        const length = rate * 1.8;
+        const impulse = audioCtx.createBuffer(2, length, rate);
+        for (let c = 0; c < 2; c++) {
+            const channelData = impulse.getChannelData(c);
+            for (let i = 0; i < length; i++) {
+                channelData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.5);
+            }
+        }
+        convolverNode.buffer = impulse;
+        reverbWet = audioCtx.createGain();
+        reverbWet.gain.value = 0;
+
+        // 6. Estéreo (Left - Right)
+        stereoPanner = audioCtx.createStereoPanner();
+        stereoPanner.pan.value = 0;
+
+        // Conexiones de nodos
+        sourceNode.connect(pitchNode);
+        pitchNode.connect(vibratoDelay);
+
+        vibratoDelay.connect(stereoPanner);
+
+        vibratoDelay.connect(chorusDelay);
+        chorusDelay.connect(chorusWet);
+        chorusWet.connect(stereoPanner);
+
+        vibratoDelay.connect(echoDelay);
+        echoDelay.connect(echoWet);
+        echoWet.connect(stereoPanner);
+
+        vibratoDelay.connect(convolverNode);
+        convolverNode.connect(reverbWet);
+        reverbWet.connect(stereoPanner);
+
+        stereoPanner.connect(audioCtx.destination);
+    }
+
+    // Eventos de los 6 moduladores
+    document.getElementById('mod-pitch').addEventListener('input', (e) => {
+        initAudioEngine();
+        currentPitchSemitones = parseInt(e.target.value);
+        const sign = currentPitchSemitones > 0 ? '+' : '';
+        document.getElementById('val-pitch').innerText = `${sign}${currentPitchSemitones} st`;
+    });
+
+    document.getElementById('mod-tempo').addEventListener('input', (e) => {
+        currentTempo = parseFloat(e.target.value);
+        audioPlayer.playbackRate = currentTempo;
+        audioPlayer.preservesPitch = true;
+        document.getElementById('val-tempo').innerText = `${currentTempo.toFixed(2)}x`;
+    });
+
+    document.getElementById('mod-chorus').addEventListener('input', (e) => {
+        initAudioEngine();
+        const val = parseFloat(e.target.value);
+        chorusWet.gain.value = val * 0.8;
+        document.getElementById('val-chorus').innerText = `${Math.round(val * 100)}%`;
+    });
+
+    document.getElementById('mod-vibrato').addEventListener('input', (e) => {
+        initAudioEngine();
+        const val = parseFloat(e.target.value);
+        vibratoDepth.gain.value = val * 0.005;
+        document.getElementById('val-vibrato').innerText = `${Math.round(val * 100)}%`;
+    });
+
+    document.getElementById('mod-reverb').addEventListener('input', (e) => {
+        initAudioEngine();
+        const val = parseFloat(e.target.value);
+        echoWet.gain.value = val * 0.45;
+        reverbWet.gain.value = val * 0.75;
+        document.getElementById('val-reverb').innerText = `${Math.round(val * 100)}%`;
+    });
+
+    document.getElementById('mod-stereo').addEventListener('input', (e) => {
+        initAudioEngine();
+        const val = parseFloat(e.target.value);
+        stereoPanner.pan.value = val;
+        let label = "Centro";
+        if (val < -0.05) label = `L ${Math.round(Math.abs(val) * 100)}%`;
+        else if (val > 0.05) label = `R ${Math.round(val * 100)}%`;
+        document.getElementById('val-stereo').innerText = label;
+    });
+
+    function resetMod(type, defaultVal) {
+        const el = document.getElementById(`mod-${type}`);
+        el.value = defaultVal;
+        el.dispatchEvent(new Event('input'));
+    }
+
+    // =========================================================
+    // CARGA DE ARCHIVOS Y CARÁTULAS (RÉPLICA EXACTA DE index_2)
+    // =========================================================
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+        const files = Array.from(e.target.files);
+        if (files.length === 0) return;
+
+        const audioFiles = files.filter(f => f.type.startsWith('audio/') || f.name.toLowerCase().endsWith('.mp3'));
+        if (audioFiles.length === 0) {
+            alert("No se encontraron archivos de audio en la carpeta seleccionada.");
+            return;
+        }
+
+        tracks = audioFiles.map(file => ({ 
+            file, 
+            name: file.name.replace(/\.[^/.]+$/, ""), 
+            cover: null
+        }));
+        
+        createQueue();
+        renderPlaylist();
+
+        if (tracks.length > 0) {
+            currentIndex = 0;
+            playTrack(playbackQueue[0]);
+        }
+    });
+
+    function createQueue() {
+        playbackQueue = tracks.map((_, index) => index);
+        if (isShuffle) {
+            for (let i = playbackQueue.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [playbackQueue[i], playbackQueue[j]] = [playbackQueue[j], playbackQueue[i]];
+            }
+        }
+    }
+
+    function renderPlaylist() {
+        playlistElement.innerHTML = '';
+        tracks.forEach((track, index) => {
+            const li = document.createElement('li');
+            li.className = 'track-item';
+            li.id = `track-${index}`;
+            li.innerHTML = `
+                <div class="list-placeholder" id="placeholder-list-${index}"></div>
+                <img src="" id="img-list-${index}" class="hidden">
+                <span>${track.name}</span>
+            `;
+            li.onclick = () => {
+                const queuePos = playbackQueue.indexOf(index);
+                currentIndex = queuePos;
+                playTrack(index);
+            };
+            playlistElement.appendChild(li);
+            fetchCover(track.name, index);
+        });
+    }
+
+    async function fetchCover(term, index) {
+        try {
+            const response = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=1`);
+            const data = await response.json();
+            
+            if (data.results.length > 0) {
+                const url = data.results[0].artworkUrl100.replace('100x100', '600x600');
+                tracks[index].cover = url;
+
+                const imgList = document.getElementById(`img-list-${index}`);
+                const placeholderList = document.getElementById(`placeholder-list-${index}`);
+
+                if (imgList && placeholderList) {
+                    imgList.src = url;
+                    imgList.classList.remove('hidden'); 
+                    placeholderList.classList.add('hidden'); 
+                }
+            }
+        } catch (e) { 
+            console.log("Cover not found for index:", index); 
+        }
+    }
+
+    function playTrack(trackIndex) {
+        if (trackIndex === undefined) return;
+        initAudioEngine();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const track = tracks[trackIndex];
+        audioPlayer.src = URL.createObjectURL(track.file);
+        audioPlayer.playbackRate = currentTempo;
+        audioPlayer.preservesPitch = true;
+        songInfo.innerText = track.name;
+        
+        document.querySelectorAll('.track-item').forEach(el => el.classList.remove('active'));
+        const activeItem = document.getElementById(`track-${trackIndex}`);
+        if (activeItem) {
+            activeItem.classList.add('active');
+            activeItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        
+        audioPlayer.play();
+    }
+
+    // =========================================================
+    // CONTROLES DE LA BOTONERA (7 BOTONES)
+    // =========================================================
+    function prevTrack() {
+        if (tracks.length === 0) return;
+        currentIndex--;
+        if (currentIndex < 0) currentIndex = playbackQueue.length - 1;
+        playTrack(playbackQueue[currentIndex]);
+    }
+
+    function togglePlay() {
+        if (tracks.length === 0) return;
+        initAudioEngine();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        audioPlayer.paused ? audioPlayer.play() : audioPlayer.pause();
+    }
+
+    function nextTrack() {
+        if (tracks.length === 0) return;
+        currentIndex++;
+        if (currentIndex >= playbackQueue.length) {
+            currentIndex = 0;
+            if (isShuffle) createQueue(); 
+        }
+        playTrack(playbackQueue[currentIndex]);
+    }
+
+    function toggleShuffle() {
+        isShuffle = !isShuffle;
+        shuffleBtn.classList.toggle('inactive-state', !isShuffle);
+        if (tracks.length > 0) {
+            const currentTrackIndex = playbackQueue[currentIndex];
+            createQueue();
+            currentIndex = playbackQueue.indexOf(currentTrackIndex);
+        }
+    }
+
+    function toggleMute() {
+        audioPlayer.muted = !audioPlayer.muted;
+        muteBtn.classList.toggle('inactive-state', !audioPlayer.muted);
+        if (audioPlayer.muted) {
+            muteIcon.innerHTML = `<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>`;
+        } else {
+            muteIcon.innerHTML = `<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>`;
+        }
+    }
+
+    function toggleFullscreen() {
+        const fsBtn = document.getElementById('fullscreen-btn');
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+            fsBtn.classList.remove('inactive-state');
+        } else {
+            document.exitFullscreen().catch(() => {});
+            fsBtn.classList.add('inactive-state');
+        }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+        document.getElementById('fullscreen-btn').classList.toggle('inactive-state', !document.fullscreenElement);
+    });
+
+    // =========================================================
+    // ACTUALIZACIÓN DE TIEMPO E ICONOS
+    // =========================================================
+    audioPlayer.addEventListener('timeupdate', () => {
+        if (!isNaN(audioPlayer.duration)) {
+            const progress = (audioPlayer.currentTime / audioPlayer.duration) * 100;
+            seekSlider.value = progress;
+            currentTimeEl.innerText = formatTime(audioPlayer.currentTime);
+            durationTimeEl.innerText = formatTime(audioPlayer.duration);
+        }
+    });
+
+    seekSlider.addEventListener('input', () => {
+        const seekTo = audioPlayer.duration * (seekSlider.value / 100);
+        audioPlayer.currentTime = seekTo;
+    });
+
+    function formatTime(seconds) {
+        const min = Math.floor(seconds / 60);
+        const sec = Math.floor(seconds % 60);
+        return `${min}:${sec < 10 ? '0' + sec : sec}`;
+    }
+
+    audioPlayer.onplay = () => {
+        playPauseBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`;
+    };
+    audioPlayer.onpause = () => {
+        playPauseBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`;
+    };
+    audioPlayer.onended = () => nextTrack();
+</script>
+</body>
+</html>
