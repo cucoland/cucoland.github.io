@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sokoban 3D y 2D Clásico - Almacén</title>
+    <!-- Tailwind CSS para la interfaz de usuario -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js para el renderizado 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* Paneles con efecto cristal */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Botones táctiles y controles */
+        .ctrl-btn {
+            transition: transform 0.08s ease, background-color 0.15s ease;
+        }
+        .ctrl-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* Scrollbar personalizada para selector de niveles y ayuda */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(245, 158, 11, 0.6);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full">
+
+    <!-- Lienzo 3D -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Lienzo 2D Clásico (Alternativo superpuesto) -->
+    <div id="canvas-2d-container" class="hidden absolute inset-0 z-5 flex items-center justify-center bg-slate-950/90 p-4">
+        <div class="glass-panel p-4 rounded-3xl flex flex-col items-center border border-slate-700 max-w-full max-h-full">
+            <div class="flex items-center justify-between w-full mb-3 px-2">
+                <span class="text-xs uppercase font-extrabold tracking-wider text-amber-400">Modo Clásico 2D Cenital</span>
+                <span class="text-xs text-slate-400">Usa las flechas o WASD</span>
+            </div>
+            <canvas id="game-canvas-2d" class="rounded-xl shadow-2xl bg-slate-900 border border-slate-800"></canvas>
+        </div>
+    </div>
+
+    <!-- HUD Superior -->
+    <header class="absolute top-0 left-0 right-0 p-3 sm:p-4 pointer-events-none flex flex-wrap items-start justify-between gap-2 z-10">
+        <!-- Información del Nivel y Estadísticas -->
+        <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3 sm:gap-6">
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Nivel</div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="hud-level" class="text-xl sm:text-2xl font-extrabold text-white">1</span>
+                    <span id="hud-total-levels" class="text-xs text-slate-400">/ 38</span>
+                </div>
+            </div>
+
+            <div class="h-8 w-px bg-slate-700"></div>
+
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Pasos</div>
+                <div id="hud-moves" class="text-lg sm:text-xl font-bold text-slate-100 tabular-nums">0</div>
+            </div>
+
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Empujes</div>
+                <div id="hud-pushes" class="text-lg sm:text-xl font-bold text-amber-300 tabular-nums">0</div>
+            </div>
+
+            <div class="hidden sm:block">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Tiempo</div>
+                <div id="hud-time" class="text-lg sm:text-xl font-bold text-sky-300 tabular-nums">00:00</div>
+            </div>
+
+            <div class="hidden md:block">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Puntos Est.</div>
+                <div id="hud-score" class="text-lg sm:text-xl font-bold text-emerald-400 tabular-nums">1000</div>
+            </div>
+        </div>
+
+        <!-- Botones de Acción Rápida -->
+        <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+            <button id="btn-camera" title="Cambiar Vista (Tecla V)" class="ctrl-btn flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm shadow">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                </svg>
+                <span id="camera-label">3ª Persona</span>
+            </button>
+
+            <button id="btn-fullscreen" title="Pantalla Completa" class="ctrl-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" aria-label="Pantalla completa">
+                <svg id="icon-fs-enter" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                </svg>
+            </button>
+
+            <button id="btn-undo" title="Deshacer (Tecla Z)" class="ctrl-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" aria-label="Deshacer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
+                </svg>
+            </button>
+
+            <button id="btn-reset" title="Reiniciar Nivel (Tecla R)" class="ctrl-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" aria-label="Reiniciar">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+
+            <button id="btn-levels" title="Seleccionar Nivel" class="ctrl-btn px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs sm:text-sm">
+                Niveles
+            </button>
+
+            <button id="btn-help" title="Ayuda y Controles" class="ctrl-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 font-bold flex items-center justify-center" aria-label="Ayuda">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </button>
+
+            <button id="btn-sound" title="Activar/Silenciar Sonido" class="ctrl-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" aria-label="Sonido">
+                <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <svg id="icon-sound-off" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Indicador de Cajas Completadas y Récord (Esquina Inferior Izquierda) -->
+    <div class="absolute bottom-4 left-4 pointer-events-none z-10 flex flex-col gap-2">
+        <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-4 pointer-events-auto">
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Cajas en Meta</div>
+                <div id="hud-boxes" class="text-base sm:text-lg font-extrabold text-emerald-400">0 / 0</div>
+            </div>
+            <div class="h-7 w-px bg-slate-700"></div>
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Mejor Récord</div>
+                <div id="hud-best" class="text-sm sm:text-base font-bold text-amber-300">Sin récord</div>
+            </div>
+        </div>
+
+        <div class="hidden lg:flex glass-panel rounded-xl px-3 py-1.5 text-xs text-slate-300 items-center gap-3">
+            <span id="controls-hint"><strong>WASD / Flechas:</strong> Mover | <strong>Ratón:</strong> Rotar cámara | <strong>V:</strong> Cambiar Vista (3ª / 1ª / 2D) | <strong>Z:</strong> Deshacer</span>
+        </div>
+    </div>
+
+    <!-- Cruceta Táctil en Pantalla (Esquina Inferior Derecha) -->
+    <div class="absolute bottom-4 right-4 z-10 flex flex-col items-center gap-1.5 pointer-events-auto">
+        <button data-dir="UP" class="dpad-btn ctrl-btn w-13 h-13 sm:w-14 sm:h-14 glass-panel rounded-2xl flex items-center justify-center text-white hover:bg-slate-800/90 active:bg-amber-500 active:text-slate-950" aria-label="Arriba">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+        </button>
+        <div class="flex items-center gap-1.5">
+            <button data-dir="LEFT" class="dpad-btn ctrl-btn w-13 h-13 sm:w-14 sm:h-14 glass-panel rounded-2xl flex items-center justify-center text-white hover:bg-slate-800/90 active:bg-amber-500 active:text-slate-950" aria-label="Izquierda">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button data-dir="DOWN" class="dpad-btn ctrl-btn w-13 h-13 sm:w-14 sm:h-14 glass-panel rounded-2xl flex items-center justify-center text-white hover:bg-slate-800/90 active:bg-amber-500 active:text-slate-950" aria-label="Abajo">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <button data-dir="RIGHT" class="dpad-btn ctrl-btn w-13 h-13 sm:w-14 sm:h-14 glass-panel rounded-2xl flex items-center justify-center text-white hover:bg-slate-800/90 active:bg-amber-500 active:text-slate-950" aria-label="Derecha">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Retícula central sutil para Primera Persona -->
+    <div id="fp-crosshair" class="hidden pointer-events-none fixed inset-0 flex items-center justify-center z-10">
+        <div class="w-2 h-2 rounded-full bg-amber-400/70 ring-2 ring-slate-950/60"></div>
+    </div>
+
+    <!-- Toast de Notificación Interna -->
+    <div id="toast-msg" class="fixed top-20 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-full text-sm font-semibold text-amber-300 opacity-0 pointer-events-none transition-opacity duration-300 z-30">
+        Vista cambiada
+    </div>
+
+    <!-- Modal: Nivel Completado -->
+    <div id="modal-victory" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-8 text-center border border-amber-500/30">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400">
+                <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-1">¡Almacén Completado!</h2>
+            <p id="victory-subtitle" class="text-slate-400 text-sm mb-6">Has colocado todas las cajas en su sitio.</p>
+
+            <div class="grid grid-cols-3 gap-3 bg-slate-900/80 rounded-2xl p-4 mb-4 border border-slate-800">
+                <div>
+                    <div class="text-[11px] uppercase text-slate-400 font-semibold">Pasos</div>
+                    <div id="win-moves" class="text-xl font-bold text-white">0</div>
+                </div>
+                <div>
+                    <div class="text-[11px] uppercase text-slate-400 font-semibold">Empujes</div>
+                    <div id="win-pushes" class="text-xl font-bold text-amber-400">0</div>
+                </div>
+                <div>
+                    <div class="text-[11px] uppercase text-slate-400 font-semibold">Tiempo</div>
+                    <div id="win-time" class="text-xl font-bold text-sky-400">00:00</div>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-amber-500/20 rounded-2xl p-4 mb-6 border border-amber-400/30">
+                <div class="text-xs uppercase tracking-wider text-amber-300 font-bold">Puntuación Final</div>
+                <div id="win-score" class="text-3xl sm:text-4xl font-black text-emerald-400 mt-0.5">0</div>
+                <div id="win-record-badge" class="hidden mt-1 inline-block px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold uppercase">
+                    ¡Nuevo Récord Personal!
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="btn-replay-level" class="ctrl-btn flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-700">
+                    Repetir Nivel
+                </button>
+                <button id="btn-next-level" class="ctrl-btn flex-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/25">
+                    Siguiente Nivel →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Selector de Niveles -->
+    <div id="modal-levels" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-2xl w-full p-6 max-h-[85vh] flex flex-col border border-slate-700">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-white">Seleccionar Nivel (38 Niveles)</h2>
+                    <p class="text-xs sm:text-sm text-slate-400">Puntuación Total Acumulada: <span id="total-career-score" class="text-emerald-400 font-bold">0</span> pts</p>
+                </div>
+                <button id="btn-close-levels" class="ctrl-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div id="levels-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto py-4 pr-1">
+                <!-- Se rellena dinámicamente con JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Ayuda y Controles -->
+    <div id="modal-help" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-8 flex flex-col border border-amber-500/30 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 font-bold">?</div>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-white">Ayuda y Controles</h2>
+                </div>
+                <button id="btn-close-help" class="ctrl-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-slate-300 text-sm">
+                <div>
+                    <h3 class="text-amber-400 font-bold mb-1 uppercase text-xs tracking-wider">Objetivo del Juego</h3>
+                    <p class="leading-relaxed">Empuja todas las cajas de madera hacia las marcas amarillas de objetivo en el suelo del almacén. ¡Cuidado! Solo puedes <strong>empujar</strong> una caja a la vez (nunca tirar de ellas), y si arrinconas una caja contra una esquina sin salida, deberás reiniciar el nivel.</p>
+                </div>
+
+                <div class="border-t border-slate-800 pt-3">
+                    <h3 class="text-amber-400 font-bold mb-1 uppercase text-xs tracking-wider">Modos de Cámara (Tecla V)</h3>
+                    <ul class="space-y-1.5 list-disc list-inside text-xs sm:text-sm">
+                        <li><strong>Tercera Persona (Orbital):</strong> Gira arrastrando el ratón o el dedo sobre la pantalla y haz zoom con la rueda del ratón.</li>
+                        <li><strong>Primera Persona (Inmersiva):</strong> Vive el almacén desde los ojos del trabajador. Con W/↑ avanzas, A/D giran 90° y S/↓ retrocedes.</li>
+                        <li><strong>Modo 2D Cenital:</strong> Vista superior plana clásica tradicional Sokoban para una planificación táctica óptima.</li>
+                    </ul>
+                </div>
+
+                <div class="border-t border-slate-800 pt-3">
+                    <h3 class="text-amber-400 font-bold mb-1 uppercase text-xs tracking-wider">Atajos de Teclado y Controles</h3>
+                    <div class="grid grid-cols-2 gap-2 text-xs bg-slate-900/80 p-3 rounded-2xl border border-slate-800">
+                        <div><strong>WASD / Flechas:</strong> Mover / Caminar</div>
+                        <div><strong>Tecla V:</strong> Cambiar Vista</div>
+                        <div><strong>Tecla Z:</strong> Deshacer Movimiento</div>
+                        <div><strong>Tecla R:</strong> Reiniciar Nivel</div>
+                        <div><strong>Cruceta Táctil:</strong> Abajo derecha</div>
+                        <div><strong>Botón ?:</strong> Abrir Ayuda</div>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-800 pt-3">
+                    <h3 class="text-amber-400 font-bold mb-1 uppercase text-xs tracking-wider">Puntuación</h3>
+                    <p class="text-xs leading-relaxed">Cada nivel cuenta con un objetivo de pasos óptimo (*Par*). Completar el nivel con eficiencia, pocos empujes y menor tiempo te otorgará la máxima puntuación y registrará tu récord en el dispositivo.</p>
+                </div>
+            </div>
+
+            <button id="btn-got-it" class="ctrl-btn mt-6 w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20">
+                ¡Entendido, a Jugar!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * SOKOBAN 3D & 2D CLÁSICO - MOTOR DE JUEGO Y RENDERIZADO (38 NIVELES)
+         * ============================================================================
+         */
+
+        const LEVELS = [
+            { name: "Almacén Inicial", parMoves: 12, parPushes: 4, map: [
+                "  ##### ", "###   # ", "#.@$  # ", "### $.# ", "#.##$ # ", "# # . ##", "#$ *$$.#", "#   .  #", "########"
+            ]},
+            { name: "Pasillo Central", parMoves: 33, parPushes: 11, map: [
+                "#####   ", "#   #   ", "# $ #   ", "#  $### ", "## @  # ", " # .. # ", " #  ### ", " ####   "
+            ]},
+            { name: "Tres Esquinas", parMoves: 42, parPushes: 12, map: [
+                "  ####  ", "###  ###", "#   $  #", "# #  # #", "# .$.@ #", "### .###", "  #  #  ", "  ####  "
+            ]},
+            { name: "Sala de Carga", parMoves: 55, parPushes: 16, map: [
+                "######  ", "#    ###", "# ##   #", "#  $$. #", "## .@# #", " # $.  #", " #   ###", " #####  "
+            ]},
+            { name: "El Cruce", parMoves: 60, parPushes: 18, map: [
+                "  ##### ", "  #   # ", "###$# ##", "#  . . #", "# #@$# #", "#  . . #", "## #$###", " #   #  ", " #####  "
+            ]},
+            { name: "Doble Fila", parMoves: 72, parPushes: 22, map: [
+                " ####### ", " #  .  # ", " # #.# # ", " #  .  # ", "###$$$###", "#   @   #", "#  ###  #", "#### ####"
+            ]},
+            { name: "Depósito Norte", parMoves: 85, parPushes: 24, map: [
+                "#######  ", "#     ###", "# $$$   #", "#  @  # #", "## #  . #", " #   .. #", " ########"
+            ]},
+            { name: "La Bóveda", parMoves: 90, parPushes: 28, map: [
+                "  ###### ", "  #    # ", "### ## ##", "#  $..$ #", "#  .@.  #", "#  $..$ #", "### ## ##", "  #    # ", "  ###### "
+            ]},
+            { name: "Laberinto de Cajas", parMoves: 105, parPushes: 30, map: [
+                "######## ", "#   #  # ", "# $    ##", "## ###  #", " #  . $ #", " # .#.@ #", " #  . $ #", " ########"
+            ]},
+            { name: "Clásico Habitación 1", parMoves: 140, parPushes: 38, map: [
+                "    #####          ", "    #   #          ", "    #$  #          ", "  ###  $##         ", "  #  $ $ #         ", "### # ## #   ######", "#   # ## #####  ..#", "# $  $          ..#", "##### ### #@##  ..#", "    #     #########", "    #######        "
+            ]},
+            { name: "Almacén Simétrico", parMoves: 115, parPushes: 32, map: [
+                "#########", "#   .   #", "# #$.$# #", "#  .@.  #", "# #$.$# #", "#   .   #", "#########"
+            ]},
+            { name: "Muelle de Descarga", parMoves: 125, parPushes: 35, map: [
+                " ######   ", " #    ### ", " # ##   # ", " #  $$$ # ", "###  @ ###", "#  ...   #", "#   #    #", "##########"
+            ]},
+            { name: "Maniobra Estrecha", parMoves: 135, parPushes: 36, map: [
+                "  ###### ", "###    # ", "#  $## # ", "# $  . # ", "## #.# ##", " #  @   #", " # $  . #", " ########"
+            ]},
+            { name: "Cuatro Pilares", parMoves: 150, parPushes: 40, map: [
+                "##########", "#   ..   #", "# # ## # #", "#  $  $  #", "##  @   ##", "#  $  $  #", "# # ## # #", "#   ..   #", "##########"
+            ]},
+            { name: "Clásico Habitación 2", parMoves: 185, parPushes: 52, map: [
+                "############  ", "#..  #     ###", "#..  # $  $  #", "#..  #$####  #", "#..    @ ##  #", "#..  # #  $ ##", "###### ##$ $ #", "  # $  $ $ $ #", "  #    #     #", "  ############"
+            ]},
+            { name: "Espiral Logística", parMoves: 165, parPushes: 44, map: [
+                "#########", "#       #", "# ##### #", "# #...# #", "# #$$$# #", "#   @   #", "###   ###", "  #####  "
+            ]},
+            { name: "El Taller", parMoves: 175, parPushes: 48, map: [
+                "  #######  ", "###     ###", "#  $ # $  #", "# # ... # #", "#  $ @ $  #", "### ... ###", "  #  $  #  ", "  #######  "
+            ]},
+            { name: "Gran Maestro Almacén", parMoves: 220, parPushes: 60, map: [
+                "        ######## ", "        #     @# ", "        # $#$ ## ", "        # $  $#  ", "        ##$ $ #  ", "######### $ # ###", "#....  ## $  $  #", "##...    $  $   #", "#....  ##########", "########         "
+            ]},
+            // 20 Niveles Adicionales (19 al 38)
+            { name: "Patio Trasero", parMoves: 30, parPushes: 8, map: ["#######", "# @   #", "# $$#.#", "#   ..#", "#######"] },
+            { name: "Caja Fuerte", parMoves: 45, parPushes: 14, map: ["  #####", "###   #", "#. $# #", "#.# @ #", "### $ #", "  # . #", "  #####"] },
+            { name: "Estantería Alfa", parMoves: 58, parPushes: 17, map: ["########", "#  .   #", "# #$## #", "#  $ @ #", "## . ###", " #######"] },
+            { name: "Pasaje Angosto", parMoves: 68, parPushes: 19, map: ["  #####", "###   #", "# . $ #", "# #.# #", "# $ @ #", "#  .  #", "#######"] },
+            { name: "El Cuadrado", parMoves: 75, parPushes: 21, map: ["#####", "#   #", "#.#.#", "# $ #", "#@$ #", "#...#", "#####"] },
+            { name: "Bloqueo Sur", parMoves: 82, parPushes: 23, map: ["  #####", "###   #", "#  $  #", "# ### #", "#.#@#.#", "# $ $ #", "#  .  #", "#######"] },
+            { name: "Esquinas Ocultas", parMoves: 94, parPushes: 26, map: ["  ##### ", "###   ##", "#. $   #", "# ## # #", "#  @ $ #", "##..####", "#####   "] },
+            { name: "Laberinto Menor", parMoves: 110, parPushes: 31, map: ["########", "#  ..  #", "# ## # #", "# $  $ #", "#  @   #", "########"] },
+            { name: "Depósito Este", parMoves: 120, parPushes: 33, map: ["  ##### ", "###   # ", "#  $  # ", "# #.# ##", "#  @$..#", "#  #####", "####    "] },
+            { name: "Cruz de Carga", parMoves: 130, parPushes: 37, map: ["  #####", "### . #", "#   $ #", "###.#.#", "  #@$ #", "  # . #", "  #####"] },
+            { name: "Celdas de Acero", parMoves: 145, parPushes: 41, map: ["########", "#      #", "# ##.# #", "# $  $ #", "## @# ##", " # .. # ", " ###### "] },
+            { name: "Pasarela", parMoves: 155, parPushes: 43, map: ["#######", "#  .  #", "# #.# #", "# $ $ #", "#  @  #", "# $ $ #", "# #.# #", "#  .  #", "#######"] },
+            { name: "Rincón del Jefe", parMoves: 170, parPushes: 46, map: ["  ######", "###    #", "#..$ # #", "#..#@$ #", "###  ###", "  ####  "] },
+            { name: "El Laberinto 2", parMoves: 180, parPushes: 49, map: ["########", "#  ..  #", "# ##$# #", "# $  $ #", "#  @   #", "#  ..  #", "########"] },
+            { name: "Patio Industrial", parMoves: 190, parPushes: 53, map: ["  #######", "###     #", "#. $ $  #", "#.#.#@###", "#..$  #  ", "#######  "] },
+            { name: "Centro Logístico", parMoves: 205, parPushes: 56, map: ["  ##### ", "###   ##", "#. $ $ #", "# #@#  #", "#..$ $ #", "########"] },
+            { name: "Zona Restringida", parMoves: 215, parPushes: 58, map: ["########", "#..    #", "#..#.# #", "#  $ $ #", "##@$ $ #", " #  .  #", " #######"] },
+            { name: "Gran Desafío Final", parMoves: 250, parPushes: 70, map: ["  ######### ", "###. . .  # ", "#.. . . $ # ", "#  $ $ $  # ", "## #@# #### ", " # $ $ $ #  ", " #       #  ", " #########  "] }
+        ];
+
+        // ============================================================================
+        // SISTEMA DE AUDIO PROCEDURAL
+        // ============================================================================
+        class SoundFX {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) this.ctx = new AudioContext();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playStep() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(65, this.ctx.currentTime + 0.06);
+                gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.06);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.06);
+            }
+
+            playPush(onGoal = false) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(95, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(55, this.ctx.currentTime + 0.14);
+                gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.14);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.14);
+                if (onGoal) setTimeout(() => this.playGoalLock(), 70);
+            }
+
+            playGoalLock() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(659.25, this.ctx.currentTime + 0.07);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.25);
+            }
+
+            playBump() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(75, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.08);
+            }
+
+            playVictory() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const startTime = this.ctx.currentTime + idx * 0.1;
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, startTime);
+                    gain.gain.setValueAtTime(0.16, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.35);
+                });
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        // ============================================================================
+        // GENERADOR DE TEXTURAS PROCEDURALES
+        // ============================================================================
+        function createTextures() {
+            const brickCanvas = document.createElement('canvas');
+            brickCanvas.width = 256; brickCanvas.height = 256;
+            const bCtx = brickCanvas.getContext('2d');
+            bCtx.fillStyle = '#5c2c24';
+            bCtx.fillRect(0, 0, 256, 256);
+            const rows = 4, cols = 2, rowH = 256 / rows, colW = 256 / cols;
+            for (let r = 0; r < rows; r++) {
+                const offset = (r % 2) * (colW / 2);
+                for (let c = -1; c <= cols; c++) {
+                    const x = c * colW + offset, y = r * rowH;
+                    const shade = 135 + Math.floor(Math.random() * 35);
+                    bCtx.fillStyle = `rgb(${shade}, ${Math.floor(shade * 0.38)}, ${Math.floor(shade * 0.28)})`;
+                    bCtx.fillRect(x + 4, y + 4, colW - 8, rowH - 8);
+                    bCtx.fillStyle = 'rgba(255,255,255,0.12)';
+                    bCtx.fillRect(x + 4, y + 4, colW - 8, 4);
+                }
+            }
+            const brickTex = new THREE.CanvasTexture(brickCanvas);
+            brickTex.wrapS = THREE.RepeatWrapping; brickTex.wrapT = THREE.RepeatWrapping;
+
+            function makeCrateTexture(isGoal) {
+                const cCanvas = document.createElement('canvas');
+                cCanvas.width = 256; cCanvas.height = 256;
+                const ctx = cCanvas.getContext('2d');
+                ctx.fillStyle = isGoal ? '#10b981' : '#d97706';
+                ctx.fillRect(0, 0, 256, 256);
+                ctx.fillStyle = isGoal ? '#059669' : '#b45309';
+                for (let i = 0; i < 4; i++) ctx.fillRect(24, 24 + i * 52, 208, 44);
+                ctx.strokeStyle = isGoal ? '#047857' : '#78350f';
+                ctx.lineWidth = 28;
+                ctx.strokeRect(14, 14, 228, 228);
+                ctx.beginPath();
+                ctx.moveTo(22, 22); ctx.lineTo(234, 234);
+                ctx.strokeStyle = isGoal ? '#34d399' : '#92400e';
+                ctx.lineWidth = 22;
+                ctx.stroke();
+                ctx.fillStyle = isGoal ? '#ecfdf5' : '#451a03';
+                [[20, 20], [236, 20], [20, 236], [236, 236]].forEach(([cx, cy]) => {
+                    ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+                });
+                return new THREE.CanvasTexture(cCanvas);
+            }
+
+            const floorCanvas = document.createElement('canvas');
+            floorCanvas.width = 256; floorCanvas.height = 256;
+            const fCtx = floorCanvas.getContext('2d');
+            fCtx.fillStyle = '#334155'; fCtx.fillRect(0, 0, 256, 256);
+            fCtx.strokeStyle = '#1e293b'; fCtx.lineWidth = 8; fCtx.strokeRect(4, 4, 248, 248);
+            fCtx.fillStyle = 'rgba(255, 255, 255, 0.03)'; fCtx.fillRect(16, 16, 224, 224);
+            const floorTex = new THREE.CanvasTexture(floorCanvas);
+
+            const goalCanvas = document.createElement('canvas');
+            goalCanvas.width = 256; goalCanvas.height = 256;
+            const gCtx = goalCanvas.getContext('2d');
+            gCtx.fillStyle = '#334155'; gCtx.fillRect(0, 0, 256, 256);
+            gCtx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+            gCtx.beginPath(); gCtx.arc(128, 128, 86, 0, Math.PI * 2); gCtx.fill();
+            gCtx.strokeStyle = '#fbbf24'; gCtx.lineWidth = 14;
+            gCtx.beginPath();
+            gCtx.moveTo(78, 78); gCtx.lineTo(178, 178);
+            gCtx.moveTo(178, 78); gCtx.lineTo(78, 178);
+            gCtx.stroke();
+            const goalTex = new THREE.CanvasTexture(goalCanvas);
+
+            return {
+                brick: brickTex,
+                crateNormal: makeCrateTexture(false),
+                crateGoal: makeCrateTexture(true),
+                floor: floorTex,
+                goal: goalTex
+            };
+        }
+
+        // ============================================================================
+        // APLICACIÓN PRINCIPAL SOKOBAN
+        // ============================================================================
+        class SokobanGame {
+            constructor() {
+                this.canvas = document.getElementById('game-canvas');
+                this.canvas2d = document.getElementById('game-canvas-2d');
+                this.ctx2d = this.canvas2d.getContext('2d');
+                this.textures = createTextures();
+                this.currentLevelIdx = 0;
+                this.records = this.loadRecords();
+
+                this.grid = [];
+                this.rows = 0;
+                this.cols = 0;
+                this.player = { x: 0, z: 0, dirX: 0, dirZ: 1 };
+                this.boxes = [];
+                this.goalMeshes = [];
+                this.history = [];
+                this.moves = 0;
+                this.pushes = 0;
+                this.elapsedSeconds = 0;
+                this.timerInterval = null;
+                this.isLevelComplete = false;
+
+                this.isAnimating = false;
+                this.animProgress = 0;
+                this.animDuration = 0.14;
+                this.animData = null;
+
+                // Modos: 'THIRD', 'FIRST', '2D'
+                this.cameraMode = 'THIRD';
+                this.orbitYaw = 0;
+                this.orbitPitch = 0.88;
+                this.orbitDistance = 11;
+                this.fpCurrentYaw = Math.PI;
+                this.fpTargetYaw = Math.PI;
+                this.fpLookOffsetYaw = 0;
+                this.fpLookOffsetPitch = 0;
+
+                this.isDragging = false;
+                this.prevPointer = { x: 0, y: 0 };
+
+                this.initThree();
+                this.bindEvents();
+                this.loadLevel(0);
+                this.animate();
+            }
+
+            initThree() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x0f172a);
+                this.scene.fog = new THREE.FogExp2(0x0f172a, 0.028);
+
+                this.camera = new THREE.PerspectiveCamera(
+                    60, window.innerWidth / window.innerHeight, 0.1, 100
+                );
+
+                this.renderer = new THREE.WebGLRenderer({
+                    canvas: this.canvas, antialias: true, powerPreference: 'high-performance'
+                });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+                const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.58);
+                this.scene.add(ambientLight);
+
+                this.dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+                this.dirLight.position.set(10, 18, 12);
+                this.dirLight.castShadow = true;
+                this.dirLight.shadow.mapSize.width = 2048;
+                this.dirLight.shadow.mapSize.height = 2048;
+                this.dirLight.shadow.camera.near = 2;
+                this.dirLight.shadow.camera.far = 45;
+                const d = 14;
+                this.dirLight.shadow.camera.left = -d;
+                this.dirLight.shadow.camera.right = d;
+                this.dirLight.shadow.camera.top = d;
+                this.dirLight.shadow.camera.bottom = -d;
+                this.dirLight.shadow.bias = -0.001;
+                this.scene.add(this.dirLight);
+
+                this.playerLight = new THREE.PointLight(0xfbbf24, 0.75, 8);
+                this.scene.add(this.playerLight);
+
+                this.levelGroup = new THREE.Group();
+                this.scene.add(this.levelGroup);
+
+                this.buildPlayerMesh();
+            }
+
+            buildPlayerMesh() {
+                this.playerGroup = new THREE.Group();
+
+                const torsoGeo = new THREE.CylinderGeometry(0.24, 0.28, 0.55, 16);
+                const torsoMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 });
+                const torso = new THREE.Mesh(torsoGeo, torsoMat);
+                torso.position.y = 0.42; torso.castShadow = true;
+                this.playerGroup.add(torso);
+
+                const headGeo = new THREE.SphereGeometry(0.21, 16, 16);
+                const headMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.5 });
+                const head = new THREE.Mesh(headGeo, headMat);
+                head.position.y = 0.85; head.castShadow = true;
+                this.playerGroup.add(head);
+
+                const helmetGeo = new THREE.SphereGeometry(0.23, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55);
+                const helmetMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.1 });
+                const helmet = new THREE.Mesh(helmetGeo, helmetMat);
+                helmet.position.y = 0.88; helmet.castShadow = true;
+                this.playerGroup.add(helmet);
+
+                const visorGeo = new THREE.BoxGeometry(0.26, 0.04, 0.16);
+                const visor = new THREE.Mesh(visorGeo, helmetMat);
+                visor.position.set(0, 0.89, 0.18);
+                this.playerGroup.add(visor);
+
+                const armGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.42, 10);
+                const armMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 });
+
+                this.leftArm = new THREE.Mesh(armGeo, armMat);
+                this.leftArm.position.set(-0.31, 0.48, 0.08);
+                this.leftArm.rotation.x = -0.35;
+                this.playerGroup.add(this.leftArm);
+
+                this.rightArm = new THREE.Mesh(armGeo, armMat);
+                this.rightArm.position.set(0.31, 0.48, 0.08);
+                this.rightArm.rotation.x = -0.35;
+                this.playerGroup.add(this.rightArm);
+
+                this.scene.add(this.playerGroup);
+            }
+
+            loadLevel(index) {
+                this.currentLevelIdx = index;
+                const levelData = LEVELS[index];
+
+                while (this.levelGroup.children.length > 0) {
+                    this.levelGroup.remove(this.levelGroup.children[0]);
+                }
+
+                this.grid = [];
+                this.boxes = [];
+                this.goalMeshes = [];
+                this.history = [];
+                this.moves = 0;
+                this.pushes = 0;
+                this.elapsedSeconds = 0;
+                this.isLevelComplete = false;
+                this.isAnimating = false;
+
+                if (this.timerInterval) clearInterval(this.timerInterval);
+                this.timerInterval = setInterval(() => {
+                    const modalsOpen = !document.getElementById('modal-levels').classList.contains('hidden') ||
+                                       !document.getElementById('modal-help').classList.contains('hidden') ||
+                                       !document.getElementById('modal-victory').classList.contains('hidden');
+                    if (!this.isLevelComplete && !modalsOpen) {
+                        this.elapsedSeconds++;
+                        this.updateHUD();
+                    }
+                }, 1000);
+
+                const rawMap = levelData.map;
+                this.rows = rawMap.length;
+                this.cols = Math.max(...rawMap.map(r => r.length));
+
+                const wallMat = new THREE.MeshStandardMaterial({ map: this.textures.brick, roughness: 0.85 });
+                const floorMat = new THREE.MeshStandardMaterial({ map: this.textures.floor, roughness: 0.8 });
+                const goalMat = new THREE.MeshStandardMaterial({ map: this.textures.goal, roughness: 0.6 });
+
+                const wallGeo = new THREE.BoxGeometry(1, 1.15, 1);
+                const floorGeo = new THREE.BoxGeometry(1, 0.2, 1);
+                const crateGeo = new THREE.BoxGeometry(0.86, 0.86, 0.86);
+
+                const insideMask = this.computeInteriorMask(rawMap, this.rows, this.cols);
+                let boxIdCounter = 0;
+
+                for (let z = 0; z < this.rows; z++) {
+                    const rowArr = [];
+                    const line = rawMap[z].padEnd(this.cols, ' ');
+
+                    for (let x = 0; x < this.cols; x++) {
+                        const ch = line[x];
+
+                        if (ch === '#') {
+                            rowArr.push('#');
+                            const wallMesh = new THREE.Mesh(wallGeo, wallMat);
+                            wallMesh.position.set(x, 0.575, z);
+                            wallMesh.castShadow = true; wallMesh.receiveShadow = true;
+                            this.levelGroup.add(wallMesh);
+                        } else if (insideMask[z][x]) {
+                            const isGoal = (ch === '.' || ch === '*' || ch === '+');
+                            rowArr.push(isGoal ? '.' : ' ');
+
+                            const tileMesh = new THREE.Mesh(floorGeo, isGoal ? goalMat : floorMat);
+                            tileMesh.position.set(x, -0.1, z);
+                            tileMesh.receiveShadow = true;
+                            this.levelGroup.add(tileMesh);
+
+                            if (isGoal) {
+                                const ringGeo = new THREE.RingGeometry(0.28, 0.36, 24);
+                                const ringMat = new THREE.MeshBasicMaterial({
+                                    color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.75
+                                });
+                                const ring = new THREE.Mesh(ringGeo, ringMat);
+                                ring.rotation.x = -Math.PI / 2;
+                                ring.position.set(x, 0.015, z);
+                                this.levelGroup.add(ring);
+                                this.goalMeshes.push(ring);
+                            }
+
+                            if (ch === '@' || ch === '+') {
+                                this.player = { x, z, dirX: 0, dirZ: 1 };
+                            }
+
+                            if (ch === '$' || ch === '*') {
+                                const crateMat = new THREE.MeshStandardMaterial({
+                                    map: isGoal ? this.textures.crateGoal : this.textures.crateNormal,
+                                    roughness: 0.55,
+                                    emissive: isGoal ? new THREE.Color(0x064e3b) : new THREE.Color(0x000000)
+                                });
+                                const crateMesh = new THREE.Mesh(crateGeo, crateMat);
+                                crateMesh.position.set(x, 0.43, z);
+                                crateMesh.castShadow = true; crateMesh.receiveShadow = true;
+                                this.levelGroup.add(crateMesh);
+
+                                this.boxes.push({
+                                    id: boxIdCounter++, x, z, mesh: crateMesh, onGoal: isGoal
+                                });
+                            }
+                        } else {
+                            rowArr.push(' ');
+                        }
+                    }
+                    this.grid.push(rowArr);
+                }
+
+                this.playerGroup.position.set(this.player.x, 0, this.player.z);
+                this.playerGroup.rotation.y = 0;
+                this.fpCurrentYaw = Math.PI;
+                this.fpTargetYaw = Math.PI;
+                this.fpLookOffsetYaw = 0;
+                this.fpLookOffsetPitch = 0;
+
+                this.orbitDistance = Math.max(9, Math.max(this.rows, this.cols) * 1.25);
+                this.updateCamera(1);
+                this.updateHUD();
+            }
+
+            computeInteriorMask(rawMap, rows, cols) {
+                const mask = Array.from({ length: rows }, () => Array(cols).fill(false));
+                let startX = 0, startZ = 0;
+
+                for (let z = 0; z < rows; z++) {
+                    for (let x = 0; x < rawMap[z].length; x++) {
+                        if (rawMap[z][x] === '@' || rawMap[z][x] === '+') {
+                            startX = x; startZ = z;
+                        }
+                    }
+                }
+
+                const queue = [[startX, startZ]];
+                mask[startZ][startX] = true;
+                const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+                while (queue.length > 0) {
+                    const [cx, cz] = queue.shift();
+                    for (const [dx, dz] of dirs) {
+                        const nx = cx + dx;
+                        const nz = cz + dz;
+                        if (nz >= 0 && nz < rows && nx >= 0 && nx < cols && !mask[nz][nx]) {
+                            const line = rawMap[nz].padEnd(cols, ' ');
+                            if (line[nx] !== '#') {
+                                mask[nz][nx] = true;
+                                queue.push([nx, nz]);
+                            }
+                        }
+                    }
+                }
+                return mask;
+            }
+
+            handleDirectionInput(inputDir) {
+                if (this.isLevelComplete || this.isAnimating) return;
+                const modalsOpen = !document.getElementById('modal-levels').classList.contains('hidden') ||
+                                   !document.getElementById('modal-help').classList.contains('hidden');
+                if (modalsOpen) return;
+
+                let dx = 0, dz = 0;
+
+                if (this.cameraMode === 'FIRST') {
+                    if (inputDir === 'LEFT') {
+                        this.rotateFirstPerson(Math.PI / 2);
+                        return;
+                    } else if (inputDir === 'RIGHT') {
+                        this.rotateFirstPerson(-Math.PI / 2);
+                        return;
+                    } else if (inputDir === 'UP') {
+                        dx = this.player.dirX;
+                        dz = this.player.dirZ;
+                    } else if (inputDir === 'DOWN') {
+                        dx = -this.player.dirX;
+                        dz = -this.player.dirZ;
+                    }
+                } else if (this.cameraMode === '2D') {
+                    if (inputDir === 'UP') { dz = -1; }
+                    if (inputDir === 'DOWN') { dz = 1; }
+                    if (inputDir === 'LEFT') { dx = -1; }
+                    if (inputDir === 'RIGHT') { dx = 1; }
+                } else {
+                    const snapAngle = Math.round(this.orbitYaw / (Math.PI / 2)) * (Math.PI / 2);
+                    const forwardX = -Math.round(Math.sin(snapAngle));
+                    const forwardZ = -Math.round(Math.cos(snapAngle));
+                    const rightX = -forwardZ;
+                    const rightZ = forwardX;
+
+                    if (inputDir === 'UP') { dx = forwardX; dz = forwardZ; }
+                    if (inputDir === 'DOWN') { dx = -forwardX; dz = -forwardZ; }
+                    if (inputDir === 'LEFT') { dx = -rightX; dz = -rightZ; }
+                    if (inputDir === 'RIGHT') { dx = rightX; dz = rightZ; }
+                }
+
+                this.tryMove(dx, dz);
+            }
+
+            rotateFirstPerson(deltaAngle) {
+                this.fpLookOffsetYaw = 0;
+                this.fpLookOffsetPitch = 0;
+                const currentAngle = Math.atan2(this.player.dirX, this.player.dirZ);
+                const newAngle = currentAngle + deltaAngle;
+                this.player.dirX = Math.round(Math.sin(newAngle));
+                this.player.dirZ = Math.round(Math.cos(newAngle));
+
+                this.playerGroup.rotation.y = Math.atan2(this.player.dirX, this.player.dirZ);
+                this.fpTargetYaw = this.playerGroup.rotation.y + Math.PI;
+                sfx.playStep();
+            }
+
+            tryMove(dx, dz) {
+                if (dx === 0 && dz === 0) return;
+
+                if (this.cameraMode === 'THIRD' || this.cameraMode === '2D') {
+                    this.player.dirX = dx;
+                    this.player.dirZ = dz;
+                    this.playerGroup.rotation.y = Math.atan2(dx, dz);
+                    this.fpTargetYaw = this.playerGroup.rotation.y + Math.PI;
+                    this.fpCurrentYaw = this.fpTargetYaw;
+                }
+
+                const targetX = this.player.x + dx;
+                const targetZ = this.player.z + dz;
+
+                if (
+                    targetZ < 0 || targetZ >= this.rows ||
+                    targetX < 0 || targetX >= this.cols ||
+                    this.grid[targetZ][targetX] === '#'
+                ) {
+                    sfx.playBump();
+                    return;
+                }
+
+                const boxIndex = this.boxes.findIndex(b => b.x === targetX && b.z === targetZ);
+
+                if (boxIndex !== -1) {
+                    const boxTargetX = targetX + dx;
+                    const boxTargetZ = targetZ + dz;
+
+                    const blockedByWall = (
+                        boxTargetZ < 0 || boxTargetZ >= this.rows ||
+                        boxTargetX < 0 || boxTargetX >= this.cols ||
+                        this.grid[boxTargetZ][boxTargetX] === '#'
+                    );
+                    const blockedByAnotherBox = this.boxes.some(b => b.x === boxTargetX && b.z === boxTargetZ);
+
+                    if (blockedByWall || blockedByAnotherBox) {
+                        sfx.playBump();
+                        return;
+                    }
+
+                    this.saveHistoryState();
+                    const box = this.boxes[boxIndex];
+                    const willBeOnGoal = this.grid[boxTargetZ][boxTargetX] === '.';
+
+                    this.animData = {
+                        type: 'PUSH',
+                        playerFrom: { x: this.player.x, z: this.player.z },
+                        playerTo: { x: targetX, z: targetZ },
+                        box: box,
+                        boxFrom: { x: box.x, z: box.z },
+                        boxTo: { x: boxTargetX, z: boxTargetZ },
+                        willBeOnGoal
+                    };
+
+                    this.player.x = targetX;
+                    this.player.z = targetZ;
+                    box.x = boxTargetX;
+                    box.z = boxTargetZ;
+
+                    this.moves++;
+                    this.pushes++;
+                    this.isAnimating = true;
+                    this.animProgress = 0;
+                    sfx.playPush(willBeOnGoal);
+                } else {
+                    this.saveHistoryState();
+                    this.animData = {
+                        type: 'WALK',
+                        playerFrom: { x: this.player.x, z: this.player.z },
+                        playerTo: { x: targetX, z: targetZ }
+                    };
+
+                    this.player.x = targetX;
+                    this.player.z = targetZ;
+                    this.moves++;
+                    this.isAnimating = true;
+                    this.animProgress = 0;
+                    sfx.playStep();
+                }
+
+                this.updateHUD();
+            }
+
+            saveHistoryState() {
+                this.history.push({
+                    player: { ...this.player },
+                    boxes: this.boxes.map(b => ({ id: b.id, x: b.x, z: b.z, onGoal: b.onGoal })),
+                    moves: this.moves,
+                    pushes: this.pushes
+                });
+            }
+
+            undoMove() {
+                if (this.isAnimating || this.isLevelComplete || this.history.length === 0) return;
+
+                const prev = this.history.pop();
+                this.player = { ...prev.player };
+                this.moves = prev.moves;
+                this.pushes = prev.pushes;
+
+                this.playerGroup.position.set(this.player.x, 0, this.player.z);
+                this.playerGroup.rotation.y = Math.atan2(this.player.dirX, this.player.dirZ);
+                this.fpTargetYaw = this.playerGroup.rotation.y + Math.PI;
+                this.fpCurrentYaw = this.fpTargetYaw;
+
+                prev.boxes.forEach(savedBox => {
+                    const boxObj = this.boxes.find(b => b.id === savedBox.id);
+                    if (boxObj) {
+                        boxObj.x = savedBox.x;
+                        boxObj.z = savedBox.z;
+                        boxObj.mesh.position.set(boxObj.x, 0.43, boxObj.z);
+                        this.updateBoxGoalVisual(boxObj, savedBox.onGoal);
+                    }
+                });
+
+                sfx.playStep();
+                this.updateHUD();
+                this.showToast('Movimiento deshecho');
+            }
+
+            updateBoxGoalVisual(boxObj, onGoal) {
+                boxObj.onGoal = onGoal;
+                boxObj.mesh.material.map = onGoal ? this.textures.crateGoal : this.textures.crateNormal;
+                boxObj.mesh.material.emissive.setHex(onGoal ? 0x065f46 : 0x000000);
+                boxObj.mesh.material.needsUpdate = true;
+            }
+
+            checkVictory() {
+                const allOnGoals = this.boxes.every(b => b.onGoal);
+                if (!allOnGoals) return;
+
+                this.isLevelComplete = true;
+                sfx.playVictory();
+
+                const score = this.calculateCurrentScore();
+                const levelKey = `level_${this.currentLevelIdx}`;
+                const prevRecord = this.records[levelKey];
+                let isNewRecord = false;
+
+                if (!prevRecord || score > prevRecord.score) {
+                    this.records[levelKey] = {
+                        score, moves: this.moves, pushes: this.pushes, time: this.elapsedSeconds
+                    };
+                    this.saveRecords();
+                    isNewRecord = true;
+                }
+
+                document.getElementById('victory-subtitle').textContent =
+                    `Nivel ${this.currentLevelIdx + 1}: ${LEVELS[this.currentLevelIdx].name}`;
+                document.getElementById('win-moves').textContent = this.moves;
+                document.getElementById('win-pushes').textContent = this.pushes;
+                document.getElementById('win-time').textContent = this.formatTime(this.elapsedSeconds);
+                document.getElementById('win-score').textContent = score.toLocaleString('es-ES');
+
+                const badge = document.getElementById('win-record-badge');
+                if (isNewRecord) badge.classList.remove('hidden'); else badge.classList.add('hidden');
+
+                const nextBtn = document.getElementById('btn-next-level');
+                if (this.currentLevelIdx >= LEVELS.length - 1) {
+                    nextBtn.textContent = 'Volver al Nivel 1';
+                } else {
+                    nextBtn.textContent = 'Siguiente Nivel →';
+                }
+
+                document.getElementById('modal-victory').classList.remove('hidden');
+                this.updateHUD();
+            }
+
+            calculateCurrentScore() {
+                const lvl = LEVELS[this.currentLevelIdx];
+                const baseScore = 1000;
+                const moveDiff = Math.max(0, this.moves - lvl.parMoves);
+                const pushDiff = Math.max(0, this.pushes - lvl.parPushes);
+                const timePenalty = Math.floor(this.elapsedSeconds * 1.5);
+                const efficiencyBonus = this.moves <= lvl.parMoves ? 250 : 0;
+                const raw = baseScore + efficiencyBonus - (moveDiff * 5) - (pushDiff * 12) - timePenalty;
+                return Math.max(150, raw);
+            }
+
+            loadRecords() {
+                try {
+                    const data = localStorage.getItem('sokoban_3d_records_v2');
+                    return data ? JSON.parse(data) : {};
+                } catch (e) { return {}; }
+            }
+
+            saveRecords() {
+                try {
+                    localStorage.setItem('sokoban_3d_records_v2', JSON.stringify(this.records));
+                } catch (e) {}
+            }
+
+            toggleCameraMode() {
+                if (this.cameraMode === 'THIRD') {
+                    this.cameraMode = 'FIRST';
+                } else if (this.cameraMode === 'FIRST') {
+                    this.cameraMode = '2D';
+                } else {
+                    this.cameraMode = 'THIRD';
+                }
+
+                const label = document.getElementById('camera-label');
+                const crosshair = document.getElementById('fp-crosshair');
+                const container2d = document.getElementById('canvas-2d-container');
+                const hint = document.getElementById('controls-hint');
+
+                if (this.cameraMode === 'FIRST') {
+                    label.textContent = '1ª Persona';
+                    crosshair.classList.remove('hidden');
+                    container2d.classList.add('hidden');
+                    this.playerGroup.visible = false;
+                    this.fpLookOffsetYaw = 0;
+                    this.fpLookOffsetPitch = 0;
+                    this.fpTargetYaw = Math.atan2(this.player.dirX, this.player.dirZ) + Math.PI;
+                    this.fpCurrentYaw = this.fpTargetYaw;
+                    hint.innerHTML = '<strong>W/↑:</strong> Avanzar | <strong>A/D o ←/→:</strong> Girar 90° | <strong>S/↓:</strong> Retroceder | <strong>V:</strong> Cambiar Vista';
+                    this.showToast('Vista en Primera Persona');
+                } else if (this.cameraMode === '2D') {
+                    label.textContent = 'Modo 2D';
+                    crosshair.classList.add('hidden');
+                    container2d.classList.remove('hidden');
+                    this.playerGroup.visible = false;
+                    hint.innerHTML = '<strong>WASD / Flechas:</strong> Mover en 2D | <strong>V:</strong> Cambiar Vista | <strong>Z:</strong> Deshacer | <strong>R:</strong> Reiniciar';
+                    this.showToast('Vista Clásica 2D Cenital');
+                    this.render2D();
+                } else {
+                    label.textContent = '3ª Persona';
+                    crosshair.classList.add('hidden');
+                    container2d.classList.add('hidden');
+                    this.playerGroup.visible = true;
+                    hint.innerHTML = '<strong>WASD / Flechas:</strong> Mover | <strong>Ratón:</strong> Rotar cámara | <strong>V:</strong> Cambiar Vista | <strong>Z:</strong> Deshacer';
+                    this.showToast('Vista en Tercera Persona');
+                }
+            }
+
+            updateCamera(dt) {
+                const centerX = (this.cols - 1) / 2;
+                const centerZ = (this.rows - 1) / 2;
+
+                if (this.cameraMode === '2D') {
+                    const maxDim = Math.max(this.rows, this.cols);
+                    const camX = centerX;
+                    const camY = maxDim * 1.6 + 2;
+                    const camZ = centerZ + 0.3;
+                    this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
+                    this.camera.lookAt(centerX, 0, centerZ);
+                } else if (this.cameraMode === 'THIRD') {
+                    const targetX = centerX * 0.65 + this.playerGroup.position.x * 0.35;
+                    const targetZ = centerZ * 0.65 + this.playerGroup.position.z * 0.35;
+
+                    const camX = targetX + this.orbitDistance * Math.sin(this.orbitPitch) * Math.sin(this.orbitYaw);
+                    const camY = Math.max(2.5, this.orbitDistance * Math.cos(this.orbitPitch));
+                    const camZ = targetZ + this.orbitDistance * Math.sin(this.orbitPitch) * Math.cos(this.orbitYaw);
+
+                    this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
+                    this.camera.lookAt(targetX, 0.3, targetZ);
+                } else {
+                    let diff = this.fpTargetYaw - this.fpCurrentYaw;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    this.fpCurrentYaw += diff * Math.min(1, dt * 14);
+
+                    const eyePos = new THREE.Vector3(
+                        this.playerGroup.position.x,
+                        0.88 + Math.sin(this.animProgress * Math.PI) * 0.04,
+                        this.playerGroup.position.z
+                    );
+                    this.camera.position.copy(eyePos);
+
+                    const totalYaw = this.fpCurrentYaw + this.fpLookOffsetYaw;
+                    const lookDir = new THREE.Vector3(
+                        -Math.sin(totalYaw) * Math.cos(this.fpLookOffsetPitch),
+                        Math.sin(this.fpLookOffsetPitch) - 0.14,
+                        -Math.cos(totalYaw) * Math.cos(this.fpLookOffsetPitch)
+                    );
+                    this.camera.lookAt(eyePos.clone().add(lookDir));
+                }
+
+                this.playerLight.position.set(
+                    this.playerGroup.position.x, 1.6, this.playerGroup.position.z
+                );
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                const now = performance.now();
+                const dt = this.lastFrameTime ? Math.min(0.05, (now - this.lastFrameTime) / 1000) : 0.016;
+                this.lastFrameTime = now;
+
+                if (this.isAnimating && this.animData) {
+                    this.animProgress += dt / this.animDuration;
+                    const t = Math.min(1, this.animProgress);
+                    const ease = 1 - Math.pow(1 - t, 2);
+
+                    const px = this.animData.playerFrom.x + (this.animData.playerTo.x - this.animData.playerFrom.x) * ease;
+                    const pz = this.animData.playerFrom.z + (this.animData.playerTo.z - this.animData.playerFrom.z) * ease;
+                    this.playerGroup.position.set(px, 0, pz);
+
+                    if (this.animData.type === 'PUSH') {
+                        const bx = this.animData.boxFrom.x + (this.animData.boxTo.x - this.animData.boxFrom.x) * ease;
+                        const bz = this.animData.boxFrom.z + (this.animData.boxTo.z - this.animData.boxFrom.z) * ease;
+                        this.animData.box.mesh.position.set(bx, 0.43, bz);
+
+                        this.leftArm.rotation.x = -1.25;
+                        this.rightArm.rotation.x = -1.25;
+                    } else {
+                        this.leftArm.rotation.x = -0.35 + Math.sin(t * Math.PI * 2) * 0.25;
+                        this.rightArm.rotation.x = -0.35 - Math.sin(t * Math.PI * 2) * 0.25;
+                    }
+
+                    if (t >= 1) {
+                        this.isAnimating = false;
+                        this.leftArm.rotation.x = -0.35;
+                        this.rightArm.rotation.x = -0.35;
+
+                        if (this.animData.type === 'PUSH') {
+                            this.updateBoxGoalVisual(this.animData.box, this.animData.willBeOnGoal);
+                            this.checkVictory();
+                        }
+                        this.animData = null;
+                    }
+                }
+
+                if (this.cameraMode === '2D') {
+                    this.render2D();
+                }
+
+                const pulse = 0.9 + Math.sin(now * 0.004) * 0.12;
+                for (let i = 0; i < this.goalMeshes.length; i++) {
+                    this.goalMeshes[i].scale.set(pulse, pulse, 1);
+                }
+
+                this.updateCamera(dt);
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            render2D() {
+                const tileSize = Math.floor(Math.min(window.innerWidth * 0.75, window.innerHeight * 0.7) / Math.max(this.rows, this.cols));
+                this.canvas2d.width = this.cols * tileSize;
+                this.canvas2d.height = this.rows * tileSize;
+
+                const ctx = this.ctx2d;
+                ctx.clearRect(0, 0, this.canvas2d.width, this.canvas2d.height);
+
+                for (let z = 0; z < this.rows; z++) {
+                    for (let x = 0; x < this.cols; x++) {
+                        const cell = this.grid[z][x];
+                        const px = x * tileSize;
+                        const pz = z * tileSize;
+
+                        if (cell === '#') {
+                            ctx.fillStyle = '#5c2c24';
+                            ctx.fillRect(px, pz, tileSize, tileSize);
+                            ctx.strokeStyle = '#3a1b16';
+                            ctx.lineWidth = 2;
+                            ctx.strokeRect(px, pz, tileSize, tileSize);
+                        } else {
+                            ctx.fillStyle = '#334155';
+                            ctx.fillRect(px, pz, tileSize, tileSize);
+                            ctx.strokeStyle = '#1e293b';
+                            ctx.lineWidth = 1;
+                            ctx.strokeRect(px, pz, tileSize, tileSize);
+                        }
+                    }
+                }
+
+                LEVELS[this.currentLevelIdx].map.forEach((line, z) => {
+                    for (let x = 0; x < line.length; x++) {
+                        const ch = line[x];
+                        if (ch === '.' || ch === '*' || ch === '+') {
+                            const px = x * tileSize + tileSize / 2;
+                            const pz = z * tileSize + tileSize / 2;
+                            ctx.fillStyle = '#f59e0b';
+                            ctx.beginPath();
+                            ctx.arc(px, pz, tileSize * 0.22, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                });
+
+                this.boxes.forEach(box => {
+                    const px = box.x * tileSize + 4;
+                    const pz = box.z * tileSize + 4;
+                    const size = tileSize - 8;
+                    ctx.fillStyle = box.onGoal ? '#10b981' : '#d97706';
+                    ctx.fillRect(px, pz, size, size);
+                    ctx.strokeStyle = box.onGoal ? '#047857' : '#78350f';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(px, pz, size, size);
+                });
+
+                const ppx = this.player.x * tileSize + tileSize / 2;
+                const ppz = this.player.z * tileSize + tileSize / 2;
+                ctx.fillStyle = '#3b82f6';
+                ctx.beginPath();
+                ctx.arc(ppx, ppz, tileSize * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#1d4ed8';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            updateHUD() {
+                document.getElementById('hud-level').textContent = this.currentLevelIdx + 1;
+                document.getElementById('hud-total-levels').textContent = `/ ${LEVELS.length}`;
+                document.getElementById('hud-moves').textContent = this.moves;
+                document.getElementById('hud-pushes').textContent = this.pushes;
+                document.getElementById('hud-time').textContent = this.formatTime(this.elapsedSeconds);
+                document.getElementById('hud-score').textContent = this.calculateCurrentScore();
+
+                const placed = this.boxes.filter(b => b.onGoal).length;
+                document.getElementById('hud-boxes').textContent = `${placed} / ${this.boxes.length}`;
+
+                const rec = this.records[`level_${this.currentLevelIdx}`];
+                document.getElementById('hud-best').textContent = rec
+                    ? `${rec.score} pts (${rec.moves}p)`
+                    : 'Sin récord';
+            }
+
+            openLevelSelector() {
+                const grid = document.getElementById('levels-grid');
+                grid.innerHTML = '';
+                let totalCareerScore = 0;
+
+                LEVELS.forEach((lvl, idx) => {
+                    const rec = this.records[`level_${idx}`];
+                    if (rec) totalCareerScore += rec.score;
+
+                    const isCurrent = idx === this.currentLevelIdx;
+                    const card = document.createElement('button');
+                    card.className = `ctrl-btn text-left p-3.5 rounded-2xl border transition flex flex-col justify-between ${
+                        isCurrent
+                            ? 'bg-amber-500/20 border-amber-400 text-white'
+                            : rec
+                                ? 'bg-slate-900/90 border-emerald-500/40 hover:border-emerald-400 text-slate-100'
+                                : 'bg-slate-900/60 border-slate-800 hover:border-slate-600 text-slate-300'
+                    }`;
+
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between w-full mb-1">
+                            <span class="text-xs font-extrabold uppercase tracking-wider ${isCurrent ? 'text-amber-400' : 'text-slate-400'}">
+                                Nivel ${idx + 1}
+                            </span>
+                            ${rec
+                                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">✓ Completado</span>'
+                                : '<span class="text-[10px] text-slate-500">Pendiente</span>'}
+                        </div>
+                        <div class="font-bold text-sm truncate w-full mb-2">${lvl.name}</div>
+                        <div class="text-xs text-slate-400 flex items-center justify-between w-full border-t border-slate-800 pt-1.5">
+                            <span>${rec ? `Récord: <strong class="text-emerald-400">${rec.score}</strong>` : `Par: ${lvl.parMoves} pasos`}</span>
+                            ${rec ? `<span>${rec.moves}p</span>` : ''}
+                        </div>
+                    `;
+
+                    card.addEventListener('click', () => {
+                        document.getElementById('modal-levels').classList.add('hidden');
+                        this.loadLevel(idx);
+                    });
+
+                    grid.appendChild(card);
+                });
+
+                document.getElementById('total-career-score').textContent = totalCareerScore.toLocaleString('es-ES');
+                document.getElementById('modal-levels').classList.remove('hidden');
+            }
+
+            formatTime(sec) {
+                const m = Math.floor(sec / 60).toString().padStart(2, '0');
+                const s = (sec % 60).toString().padStart(2, '0');
+                return `${m}:${s}`;
+            }
+
+            showToast(text) {
+                const toast = document.getElementById('toast-msg');
+                toast.textContent = text;
+                toast.classList.remove('opacity-0');
+                clearTimeout(this.toastTimeout);
+                this.toastTimeout = setTimeout(() => {
+                    toast.classList.add('opacity-0');
+                }, 1800);
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => {
+                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+
+                window.addEventListener('keydown', (e) => {
+                    const key = e.key.toLowerCase();
+
+                    if (key === 'w' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        this.handleDirectionInput('UP');
+                    } else if (key === 's' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        this.handleDirectionInput('DOWN');
+                    } else if (key === 'a' || e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        this.handleDirectionInput('LEFT');
+                    } else if (key === 'd' || e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        this.handleDirectionInput('RIGHT');
+                    } else if (key === 'v') {
+                        this.toggleCameraMode();
+                    } else if (key === 'z') {
+                        this.undoMove();
+                    } else if (key === 'r') {
+                        this.loadLevel(this.currentLevelIdx);
+                        this.showToast('Nivel reiniciado');
+                    }
+                });
+
+                const startDrag = (clientX, clientY) => {
+                    this.isDragging = true;
+                    this.prevPointer = { x: clientX, y: clientY };
+                };
+
+                const moveDrag = (clientX, clientY) => {
+                    if (!this.isDragging) return;
+                    const dx = clientX - this.prevPointer.x;
+                    const dy = clientY - this.prevPointer.y;
+                    this.prevPointer = { x: clientX, y: clientY };
+
+                    if (this.cameraMode === 'THIRD') {
+                        this.orbitYaw -= dx * 0.008;
+                        this.orbitPitch = Math.max(0.25, Math.min(1.38, this.orbitPitch - dy * 0.008));
+                    } else if (this.cameraMode === 'FIRST') {
+                        this.fpLookOffsetYaw = Math.max(-1.2, Math.min(1.2, this.fpLookOffsetYaw - dx * 0.007));
+                        this.fpLookOffsetPitch = Math.max(-0.6, Math.min(0.6, this.fpLookOffsetPitch - dy * 0.007));
+                    }
+                };
+
+                const endDrag = () => { this.isDragging = false; };
+
+                this.canvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+                window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+                window.addEventListener('mouseup', endDrag);
+
+                this.canvas.addEventListener('wheel', (e) => {
+                    if (this.cameraMode === 'THIRD') {
+                        this.orbitDistance = Math.max(5, Math.min(24, this.orbitDistance + e.deltaY * 0.01));
+                    }
+                }, { passive: true });
+
+                this.canvas.addEventListener('touchstart', (e) => {
+                    if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }, { passive: true });
+
+                this.canvas.addEventListener('touchmove', (e) => {
+                    if (e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }, { passive: true });
+
+                this.canvas.addEventListener('touchend', endDrag);
+
+                document.querySelectorAll('.dpad-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this.handleDirectionInput(btn.dataset.dir);
+                    });
+                });
+
+                document.getElementById('btn-camera').addEventListener('click', () => this.toggleCameraMode());
+                document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                    if (!document.fullscreenElement) {
+                        document.documentElement.requestFullscreen().catch(err => {
+                            this.showToast('Pantalla completa no disponible');
+                        });
+                    } else {
+                        if (document.exitFullscreen) {
+                            document.exitFullscreen();
+                        }
+                    }
+                });
+                document.getElementById('btn-undo').addEventListener('click', () => this.undoMove());
+                document.getElementById('btn-reset').addEventListener('click', () => {
+                    this.loadLevel(this.currentLevelIdx);
+                    this.showToast('Nivel reiniciado');
+                });
+                document.getElementById('btn-levels').addEventListener('click', () => this.openLevelSelector());
+                document.getElementById('btn-close-levels').addEventListener('click', () => {
+                    document.getElementById('modal-levels').classList.add('hidden');
+                });
+
+                // Ayuda
+                document.getElementById('btn-help').addEventListener('click', () => {
+                    document.getElementById('modal-help').classList.remove('hidden');
+                });
+                document.getElementById('btn-close-help').addEventListener('click', () => {
+                    document.getElementById('modal-help').classList.add('hidden');
+                });
+                document.getElementById('btn-got-it').addEventListener('click', () => {
+                    document.getElementById('modal-help').classList.add('hidden');
+                });
+
+                document.getElementById('btn-sound').addEventListener('click', () => {
+                    sfx.enabled = !sfx.enabled;
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', !sfx.enabled);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', sfx.enabled);
+                    this.showToast(sfx.enabled ? 'Sonido activado' : 'Sonido silenciado');
+                });
+
+                document.getElementById('btn-replay-level').addEventListener('click', () => {
+                    document.getElementById('modal-victory').classList.add('hidden');
+                    this.loadLevel(this.currentLevelIdx);
+                });
+
+                document.getElementById('btn-next-level').addEventListener('click', () => {
+                    document.getElementById('modal-victory').classList.add('hidden');
+                    const nextIdx = (this.currentLevelIdx + 1) % LEVELS.length;
+                    this.loadLevel(nextIdx);
+                });
+            }
+        }
+
+        window.onload = () => {
+            window.sokobanGame = new SokobanGame();
+        };
+    </script>
+</body>
+</html>
