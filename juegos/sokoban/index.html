@@ -179,7 +179,7 @@
         </div>
 
         <div class="hidden lg:flex glass-panel rounded-xl px-3 py-1.5 text-xs text-slate-300 items-center gap-3">
-            <span id="controls-hint"><strong>WASD / Flechas:</strong> Mover | <strong>Ratón:</strong> Rotar cámara | <strong>V:</strong> Cambiar Vista (3ª / 1ª / 2D) | <strong>Z:</strong> Deshacer</span>
+            <span id="controls-hint"><strong>WASD / Flechas / Tocar tablero:</strong> Mover | <strong>Ratón:</strong> Rotar cámara | <strong>V:</strong> Cambiar Vista | <strong>Z:</strong> Deshacer</span>
         </div>
     </div>
 
@@ -311,11 +311,11 @@
                     <h3 class="text-amber-400 font-bold mb-1 uppercase text-xs tracking-wider">Atajos de Teclado y Controles</h3>
                     <div class="grid grid-cols-2 gap-2 text-xs bg-slate-900/80 p-3 rounded-2xl border border-slate-800">
                         <div><strong>WASD / Flechas:</strong> Mover / Caminar</div>
+                        <div><strong>Tocar Tablero:</strong> Mover en dirección al punto</div>
                         <div><strong>Tecla V:</strong> Cambiar Vista</div>
                         <div><strong>Tecla Z:</strong> Deshacer Movimiento</div>
                         <div><strong>Tecla R:</strong> Reiniciar Nivel</div>
                         <div><strong>Cruceta Táctil:</strong> Abajo derecha</div>
-                        <div><strong>Botón ?:</strong> Abrir Ayuda</div>
                     </div>
                 </div>
 
@@ -643,6 +643,8 @@
                 this.fpLookOffsetPitch = 0;
 
                 this.isDragging = false;
+                this.hasMovedOrRotated = false;
+                this.pointerStartPos = { x: 0, y: 0 };
                 this.prevPointer = { x: 0, y: 0 };
 
                 this.initThree();
@@ -1165,7 +1167,7 @@
                     crosshair.classList.add('hidden');
                     container2d.classList.remove('hidden');
                     this.playerGroup.visible = false;
-                    hint.innerHTML = '<strong>WASD / Flechas:</strong> Mover en 2D | <strong>V:</strong> Cambiar Vista | <strong>Z:</strong> Deshacer | <strong>R:</strong> Reiniciar';
+                    hint.innerHTML = '<strong>WASD / Flechas / Tocar tablero:</strong> Mover en 2D | <strong>V:</strong> Cambiar Vista | <strong>Z:</strong> Deshacer | <strong>R:</strong> Reiniciar';
                     this.showToast('Vista Clásica 2D Cenital');
                     this.render2D();
                 } else {
@@ -1173,7 +1175,7 @@
                     crosshair.classList.add('hidden');
                     container2d.classList.add('hidden');
                     this.playerGroup.visible = true;
-                    hint.innerHTML = '<strong>WASD / Flechas:</strong> Mover | <strong>Ratón:</strong> Rotar cámara | <strong>V:</strong> Cambiar Vista | <strong>Z:</strong> Deshacer';
+                    hint.innerHTML = '<strong>WASD / Flechas / Tocar tablero:</strong> Mover | <strong>Ratón:</strong> Rotar cámara | <strong>V:</strong> Cambiar Vista | <strong>Z:</strong> Deshacer';
                     this.showToast('Vista en Tercera Persona');
                 }
             }
@@ -1426,6 +1428,94 @@
                 }, 1800);
             }
 
+            // ============================================================================
+            // INTERACCIÓN TÁCTIL Y DE CLIC DIRECTO SOBRE EL TABLERO
+            // ============================================================================
+            handleBoardClick(clientX, clientY) {
+                if (this.isLevelComplete || this.isAnimating) return;
+                const modalsOpen = !document.getElementById('modal-levels').classList.contains('hidden') ||
+                                   !document.getElementById('modal-help').classList.contains('hidden');
+                if (modalsOpen) return;
+
+                // Si estamos en el modo 2D clásico superpuesto, calculamos la celda por coordenadas del canvas 2D
+                if (this.cameraMode === '2D') {
+                    const rect = this.canvas2d.getBoundingClientRect();
+                    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
+                    const tileSize = rect.width / this.cols;
+                    const clickX = Math.floor((clientX - rect.left) / tileSize);
+                    const clickZ = Math.floor((clientY - rect.top) / tileSize);
+                    this.moveTowardCell(clickX, clickZ);
+                    return;
+                }
+
+                // En modo 3D usamos Raycasting contra un plano horizontal invisible situado en Y = 0 (el tablero)
+                const mouse = new THREE.Vector2();
+                mouse.x = (clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+
+                const raycaster = new THREE.Raycaster();
+                raycaster.setFromCamera(mouse, this.camera);
+
+                const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+                const targetPoint = new THREE.Vector3();
+                raycaster.ray.intersectPlane(plane, targetPoint);
+
+                if (targetPoint) {
+                    const targetCellX = Math.round(targetPoint.x);
+                    const targetCellZ = Math.round(targetPoint.z);
+
+                    if (targetCellX >= 0 && targetCellX < this.cols && targetCellZ >= 0 && targetCellZ < this.rows) {
+                        if (this.grid[targetCellZ][targetCellX] !== '#') {
+                            this.moveTowardCell(targetCellX, targetCellZ);
+                        }
+                    }
+                }
+            }
+
+            moveTowardCell(targetX, targetZ) {
+                const diffX = targetX - this.player.x;
+                const diffZ = targetZ - this.player.z;
+
+                // Comprobamos si el clic fue exactamente adyacente o alineado ortogonalmente con el jugador
+                if ((Math.abs(diffX) === 1 && diffZ === 0) || (Math.abs(diffZ) === 1 && diffX === 0)) {
+                    if (this.cameraMode === 'FIRST') {
+                        // En primera persona, si hacen clic a los lados o atrás, podemos girar o movernos según corresponda
+                        if (diffX === this.player.dirX && diffZ === this.player.dirZ) {
+                            this.tryMove(diffX, diffZ);
+                        } else if (diffX === -this.player.dirX && diffZ === -this.player.dirZ) {
+                            this.tryMove(-this.player.dirX, -this.player.dirZ);
+                        } else {
+                            // Calcular ángulo de giro relativo
+                            const angleToTarget = Math.atan2(diffX, diffZ);
+                            const currentPlayerAngle = Math.atan2(this.player.dirX, this.player.dirZ);
+                            let diffAngle = angleToTarget - currentPlayerAngle;
+                            while (diffAngle < -Math.PI) diffAngle += Math.PI * 2;
+                            while (diffAngle > Math.PI) diffAngle -= Math.PI * 2;
+                            if (Math.abs(diffAngle - Math.PI / 2) < 0.2) {
+                                this.rotateFirstPerson(Math.PI / 2);
+                            } else if (Math.abs(diffAngle + Math.PI / 2) < 0.2) {
+                                this.rotateFirstPerson(-Math.PI / 2);
+                            } else {
+                                this.tryMove(diffX, diffZ);
+                            }
+                        }
+                    } else {
+                        this.tryMove(diffX, diffZ);
+                    }
+                } else if (diffX === 0 && diffZ === 0) {
+                    // Clic en la misma casilla del jugador, no hace nada
+                } else {
+                    // Si pulsan más lejos en la misma línea recta ortogonal, tomamos el paso inmediato en esa dirección
+                    if (Math.abs(diffX) > Math.abs(diffZ)) {
+                        const stepX = diffX > 0 ? 1 : -1;
+                        this.tryMove(stepX, 0);
+                    } else if (Math.abs(diffZ) > Math.abs(diffX)) {
+                        const stepZ = diffZ > 0 ? 1 : -1;
+                        this.tryMove(0, stepZ);
+                    }
+                }
+            }
+
             bindEvents() {
                 window.addEventListener('resize', () => {
                     this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -1460,6 +1550,8 @@
 
                 const startDrag = (clientX, clientY) => {
                     this.isDragging = true;
+                    this.hasMovedOrRotated = false;
+                    this.pointerStartPos = { x: clientX, y: clientY };
                     this.prevPointer = { x: clientX, y: clientY };
                 };
 
@@ -1468,6 +1560,11 @@
                     const dx = clientX - this.prevPointer.x;
                     const dy = clientY - this.prevPointer.y;
                     this.prevPointer = { x: clientX, y: clientY };
+
+                    const totalMoveDist = Math.hypot(clientX - this.pointerStartPos.x, clientY - this.pointerStartPos.y);
+                    if (totalMoveDist > 6) {
+                        this.hasMovedOrRotated = true;
+                    }
 
                     if (this.cameraMode === 'THIRD') {
                         this.orbitYaw -= dx * 0.008;
@@ -1478,11 +1575,20 @@
                     }
                 };
 
-                const endDrag = () => { this.isDragging = false; };
+                const endDrag = (clientX, clientY) => {
+                    if (this.isDragging) {
+                        const totalMoveDist = Math.hypot(clientX - this.pointerStartPos.x, clientY - this.pointerStartPos.y);
+                        // Si el usuario hizo clic/toque sin arrastrar la cámara, interpretamos que quiere moverse al tablero
+                        if (totalMoveDist <= 6 && !this.hasMovedOrRotated) {
+                            this.handleBoardClick(clientX, clientY);
+                        }
+                    }
+                    this.isDragging = false;
+                };
 
                 this.canvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
                 window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
-                window.addEventListener('mouseup', endDrag);
+                window.addEventListener('mouseup', (e) => endDrag(e.clientX, e.clientY));
 
                 this.canvas.addEventListener('wheel', (e) => {
                     if (this.cameraMode === 'THIRD') {
@@ -1491,14 +1597,27 @@
                 }, { passive: true });
 
                 this.canvas.addEventListener('touchstart', (e) => {
-                    if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+                    if (e.touches.length === 1) {
+                        startDrag(e.touches[0].clientX, e.touches[0].clientY);
+                    }
                 }, { passive: true });
 
                 this.canvas.addEventListener('touchmove', (e) => {
-                    if (e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                    if (e.touches.length === 1) {
+                        moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                    }
                 }, { passive: true });
 
-                this.canvas.addEventListener('touchend', endDrag);
+                this.canvas.addEventListener('touchend', (e) => {
+                    if (e.changedTouches.length === 1) {
+                        endDrag(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+                    }
+                }, { passive: true });
+
+                // Evento para el canvas 2D si está activo
+                this.canvas2d.addEventListener('click', (e) => {
+                    this.handleBoardClick(e.clientX, e.clientY);
+                });
 
                 document.querySelectorAll('.dpad-btn').forEach(btn => {
                     btn.addEventListener('click', (e) => {
