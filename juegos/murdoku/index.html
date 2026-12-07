@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Murdoku — Juego de Deducción Lógica en la Mansión</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class'
+        };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-paper: #FAF8F5;
+            --bg-surface: #FFFFFF;
+            --bg-subtle: #F3F0EA;
+            --ink-dark: #1E242B;
+            --ink-muted: rgba(30, 36, 43, 0.65);
+            --border-subtle: rgba(30, 36, 43, 0.15);
+            --wall-color: #1E242B;
+            --wall-inner: rgba(30, 36, 43, 0.20);
+            --accent-crimson: #C83E3B;
+            --accent-gold: #D4A359;
+            --header-bg: rgba(250, 248, 245, 0.95);
+        }
+
+        html.dark {
+            --bg-paper: #0F141C;
+            --bg-surface: #18202C;
+            --bg-subtle: #212B3B;
+            --ink-dark: #F1F5F9;
+            --ink-muted: #94A3B8;
+            --border-subtle: rgba(148, 163, 184, 0.18);
+            --wall-color: #E2E8F0;
+            --wall-inner: rgba(226, 232, 240, 0.18);
+            --accent-crimson: #F87171;
+            --accent-gold: #EAB308;
+            --header-bg: rgba(15, 20, 28, 0.94);
+        }
+
+        body {
+            background-color: var(--bg-paper);
+            color: var(--ink-dark);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+        .font-editorial { font-family: 'Playfair Display', Georgia, serif; }
+        .font-mono-case { font-family: 'Courier Prime', monospace; }
+
+        /* Superficies adaptables a Modo Nocturno */
+        .theme-header {
+            background-color: var(--header-bg);
+            border-color: var(--border-subtle);
+        }
+        .theme-card {
+            background-color: var(--bg-surface);
+            border-color: var(--border-subtle);
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+        .theme-subtle {
+            background-color: var(--bg-subtle);
+            border-color: var(--border-subtle);
+        }
+        .theme-text { color: var(--ink-dark); }
+        .theme-muted { color: var(--ink-muted); }
+
+        /* Modo Teatro / Fullscreen fallback en entornos con iframe restringido */
+        body.theater-mode header {
+            padding-top: 0.25rem;
+            padding-bottom: 0.25rem;
+        }
+        body.theater-mode main {
+            max-width: 100%;
+            padding-left: 1.5rem;
+            padding-right: 1.5rem;
+        }
+
+        /* Tablero arquitectónico */
+        .mansion-grid {
+            display: grid;
+            border: 3.5px solid var(--wall-color);
+            background-color: var(--bg-surface);
+            box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.25);
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        .mansion-cell {
+            position: relative;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: filter 0.12s ease, transform 0.08s ease, background-color 0.25s ease;
+            box-sizing: border-box;
+        }
+        .mansion-cell:hover {
+            filter: brightness(0.94);
+        }
+        html.dark .mansion-cell:hover {
+            filter: brightness(1.16);
+        }
+        .mansion-cell:active {
+            transform: scale(0.97);
+        }
+
+        /* Animación suave de entrada */
+        @keyframes popIn {
+            0% { transform: scale(0.65); opacity: 0; }
+            80% { transform: scale(1.06); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Conflicto visual */
+        @keyframes shakeConflict {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px); }
+            75% { transform: translateX(3px); }
+        }
+        .cell-conflict {
+            box-shadow: inset 0 0 0 3px #EF4444 !important;
+            animation: shakeConflict 0.25s ease-in-out;
+        }
+
+        /* Estilos de impresión limpios (siempre fuerza modo claro para ahorrar tinta) */
+        @media print {
+            @page { size: A4 portrait; margin: 12mm; }
+            html, html.dark {
+                --bg-paper: #FFFFFF !important;
+                --bg-surface: #FFFFFF !important;
+                --bg-subtle: #F8FAFC !important;
+                --ink-dark: #000000 !important;
+                --ink-muted: #334155 !important;
+                --border-subtle: #CBD5E1 !important;
+                --wall-color: #000000 !important;
+                --wall-inner: #94A3B8 !important;
+            }
+            body { background: #FFFFFF !important; color: #000000 !important; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .theme-card, .theme-subtle {
+                background-color: #FFFFFF !important;
+                color: #000000 !important;
+                border-color: #000000 !important;
+                box-shadow: none !important;
+            }
+            .mansion-grid {
+                border-color: #000000 !important;
+                box-shadow: none !important;
+                max-width: 115mm !important;
+                margin: 0 auto !important;
+            }
+            .mansion-cell {
+                background-color: var(--print-room-bg) !important;
+                border-color: #000000 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .print-layout {
+                display: block !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- BARRA SUPERIOR EDITORIAL -->
+    <header class="no-print theme-header border-b backdrop-blur sticky top-0 z-30 transition-colors">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo y Título -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-[#1E242B] text-[#FAF8F5] flex items-center justify-center shadow-sm border border-[#D4A359]/40">
+                    <svg class="w-6 h-6 text-[#D4A359]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>
+                        <circle cx="12" cy="10" r="1.5" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-editorial font-black text-2xl tracking-tight theme-text leading-none">MURDOKU</h1>
+                        <span class="text-[10px] font-mono-case uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#C83E3B]/15 text-[#C83E3B] dark:text-[#FCA5A5] font-bold">Edición Mansión</span>
+                    </div>
+                    <p class="text-xs theme-muted mt-0.5">Deducción lógica arquitectónica • 1 por fila, columna y habitación</p>
+                </div>
+            </div>
+
+            <!-- Controles de Juego, Dificultad, Modo Nocturno y Pantalla Completa -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Selector de Dificultad -->
+                <div class="inline-flex rounded-xl theme-subtle p-1 border">
+                    <button data-size="4" class="diff-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">Fácil 4×4</button>
+                    <button data-size="5" class="diff-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">Medio 5×5</button>
+                    <button data-size="6" class="diff-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">Difícil 6×6</button>
+                </div>
+
+                <button id="btnDailyCase" title="Cargar el Caso Diario determinista de hoy" class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#D4A359]/20 hover:bg-[#D4A359]/35 theme-text border border-[#D4A359]/50 transition flex items-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5 text-[#B47B22] dark:text-[#FACC15]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                    <span>Caso Diario</span>
+                </button>
+
+                <button id="btnNewCase" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1E242B] hover:bg-[#2F3741] dark:bg-[#D4A359] dark:text-[#0F141C] dark:hover:bg-[#EAB308] text-white shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Nuevo Caso</span>
+                </button>
+
+                <button id="btnTutorial" class="px-3 py-2 rounded-xl text-xs font-semibold theme-card hover:opacity-85 theme-text border transition cursor-pointer">
+                    ¿Cómo jugar?
+                </button>
+
+                <!-- Botón Modo Nocturno -->
+                <button id="btnDarkMode" title="Alternar Modo Nocturno" aria-label="Alternar Modo Nocturno" class="p-2 rounded-xl theme-card hover:opacity-85 theme-text border transition cursor-pointer flex items-center justify-center">
+                    <!-- Icono Luna (visible en modo claro) -->
+                    <svg id="iconMoon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+                    </svg>
+                    <!-- Icono Sol (visible en modo nocturno) -->
+                    <svg id="iconSun" class="w-4 h-4 hidden text-[#FACC15]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="5"/>
+                        <path stroke-linecap="round" d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+                    </svg>
+                </button>
+
+                <!-- Botón Pantalla Completa -->
+                <button id="btnFullscreen" title="Pantalla Completa" aria-label="Alternar Pantalla Completa" class="p-2 rounded-xl theme-card hover:opacity-85 theme-text border transition cursor-pointer flex items-center justify-center">
+                    <!-- Icono Expandir -->
+                    <svg id="iconExpand" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/>
+                    </svg>
+                    <!-- Icono Contraer -->
+                    <svg id="iconCompress" class="w-4 h-4 hidden text-[#D4A359]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 3v3a2 2 0 01-2 2H3m18 0h-3a2 2 0 01-2-2V3m0 18v-3a2 2 0 012-2h3M3 16h3a2 2 0 012 2v3"/>
+                    </svg>
+                </button>
+
+                <!-- Botón Imprimir -->
+                <button id="btnPrint" title="Imprimir plano y pistas en A4" class="p-2 rounded-xl theme-card hover:opacity-85 theme-text border transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- BANNER DE NOTIFICACIÓN / FEEDBACK IN-APP (SIN ALERT) -->
+    <div id="toastBanner" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%] px-4 py-3 rounded-2xl shadow-xl border text-sm font-medium flex items-center justify-between gap-3 transition-all">
+        <span id="toastMessage"></span>
+        <button onclick="hideToast()" class="text-xs opacity-70 hover:opacity-100 font-bold px-2 py-1 cursor-pointer">✕</button>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL DE INVESTIGACIÓN -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start print-layout">
+
+        <!-- COLUMNA IZQUIERDA (7 cols): PLANO DE LA MANSIÓN + BARRA DE PERSONAJES -->
+        <section class="lg:col-span-7 flex flex-col items-center">
+            <!-- Cabecera del Expediente -->
+            <div class="w-full max-w-[540px] mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="caseBadge" class="font-mono-case text-xs font-bold uppercase tracking-wider text-[#C83E3B] dark:text-[#F87171]">EXPEDIENTE #402</span>
+                        <span class="theme-muted">•</span>
+                        <span id="caseGridSizeLabel" class="font-mono-case text-xs theme-muted">PLANO 5×5</span>
+                    </div>
+                    <h2 id="caseTitle" class="font-editorial font-bold text-xl sm:text-2xl theme-text leading-tight">
+                        Cargando escenario...
+                    </h2>
+                </div>
+
+                <!-- Herramientas rápidas del tablero -->
+                <div class="no-print flex items-center gap-1.5">
+                    <button id="btnUndo" title="Deshacer último movimiento" class="px-2.5 py-1.5 rounded-lg text-xs font-medium theme-card border hover:opacity-85 theme-text disabled:opacity-40 cursor-pointer flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 015.5 5.5v0a5.5 5.5 0 01-5.5 5.5H11"/></svg>
+                        <span>Deshacer</span>
+                    </button>
+                    <button id="btnResetBoard" title="Limpiar tablero" class="px-2.5 py-1.5 rounded-lg text-xs font-medium theme-card border hover:opacity-85 text-[#C83E3B] dark:text-[#F87171] cursor-pointer">
+                        Limpiar
+                    </button>
+                </div>
+            </div>
+
+            <!-- CONTENEDOR DEL TABLERO ARQUITECTÓNICO -->
+            <div class="w-full max-w-[540px] relative">
+                <!-- Coordenadas superiores (Columnas A, B, C...) -->
+                <div id="colHeaders" class="grid mb-1 pl-6 text-center font-mono-case text-[11px] font-bold theme-muted"></div>
+                
+                <div class="flex items-stretch">
+                    <!-- Coordenadas izquierdas (Filas 1, 2, 3...) -->
+                    <div id="rowHeaders" class="w-6 flex flex-col justify-around pr-1.5 text-right font-mono-case text-[11px] font-bold theme-muted"></div>
+                    
+                    <!-- Cuadrícula NxN -->
+                    <div id="mansionGrid" class="mansion-grid flex-1 rounded-sm overflow-hidden"></div>
+                </div>
+            </div>
+
+            <!-- Leyenda de Habitaciones del Plano -->
+            <div id="roomsLegend" class="w-full max-w-[540px] mt-3 flex flex-wrap gap-1.5 justify-center"></div>
+
+            <!-- BARRA DE HERRAMIENTAS Y SELECCIÓN DE PERSONAJES -->
+            <div class="no-print w-full max-w-[540px] mt-4 theme-card border rounded-2xl p-3 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b" style="border-color: var(--border-subtle);">
+                    <!-- Modos de Interacción -->
+                    <div class="flex items-center gap-1.5">
+                        <button id="toolPlace" class="tool-mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                            <span>Colocar</span>
+                        </button>
+                        <button id="toolNote" class="tool-mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                            <span>Notas (Lápiz)</span>
+                        </button>
+                        <button id="toolCross" class="tool-mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                            <span class="font-bold text-[#C83E3B] dark:text-[#F87171]">✕</span>
+                            <span>Descartar</span>
+                        </button>
+                    </div>
+
+                    <!-- Auto-descarte Sudoku -->
+                    <label class="inline-flex items-center gap-1.5 text-xs font-medium theme-text cursor-pointer select-none">
+                        <input type="checkbox" id="chkAutoCross" checked class="rounded text-[#C83E3B] focus:ring-[#C83E3B] w-3.5 h-3.5 cursor-pointer">
+                        <span>Auto-descartar ✕</span>
+                    </label>
+                </div>
+
+                <!-- Selector de Personajes (Sospechosos + Víctima) -->
+                <div class="text-[11px] font-medium theme-muted mb-2 flex justify-between">
+                    <span>Selecciona un personaje para ubicarlo o anotarlo en el plano:</span>
+                    <span id="placedCounter" class="font-mono-case font-bold theme-text">0/5 ubicados</span>
+                </div>
+                <div id="characterDock" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+            </div>
+        </section>
+
+        <!-- COLUMNA DERECHA (5 cols): PISTAS, REGLA DEL CRIMEN Y ACUSACIÓN -->
+        <aside class="lg:col-span-5 space-y-4">
+            <!-- Tarjeta de Contexto y Regla de Asesinato -->
+            <div class="theme-card border rounded-2xl p-4 shadow-sm">
+                <div class="flex items-center gap-2 text-xs font-mono-case uppercase tracking-wider theme-muted mb-1.5">
+                    <svg class="w-4 h-4 text-[#C83E3B] dark:text-[#F87171]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    <span>Informe Forense y Regla del Crimen</span>
+                </div>
+                <p id="caseStory" class="text-xs sm:text-sm theme-text opacity-90 leading-relaxed mb-3"></p>
+                
+                <!-- Regla clave para deducir al asesino -->
+                <div class="bg-[#C83E3B]/10 dark:bg-[#F87171]/15 border-l-4 border-[#C83E3B] dark:border-[#F87171] p-3 rounded-r-xl">
+                    <div class="text-[11px] font-bold uppercase tracking-wide text-[#C83E3B] dark:text-[#FCA5A5] mb-0.5">
+                        ¿Cómo identificar al Asesino?
+                    </div>
+                    <p id="murderRuleText" class="text-xs sm:text-[13px] font-semibold theme-text leading-snug"></p>
+                </div>
+            </div>
+
+            <!-- Lista de Pistas Lógicas -->
+            <div class="theme-card border rounded-2xl p-4 shadow-sm">
+                <div class="flex items-center justify-between border-b pb-2.5 mb-3" style="border-color: var(--border-subtle);">
+                    <h3 class="font-editorial font-bold text-lg theme-text flex items-center gap-2">
+                        <span>Pistas de la Investigación</span>
+                    </h3>
+                    <span id="cluesProgress" class="font-mono-case text-xs theme-muted">0/0 revisadas</span>
+                </div>
+                <p class="no-print text-[11px] theme-muted mb-2.5">Haz clic sobre una pista para tacharla cuando la hayas resuelto.</p>
+                <ul id="cluesContainer" class="space-y-2"></ul>
+            </div>
+
+            <!-- PANEL DE ACUSACIÓN FINAL / RESOLVER EL CRIMEN -->
+            <div class="no-print bg-[#1E242B] dark:bg-[#131923] text-[#FAF8F5] rounded-2xl p-4 shadow-md border border-[#D4A359]/35">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#C83E3B] animate-pulse"></span>
+                        <h3 class="font-editorial font-bold text-lg text-[#FAF8F5]">Resolver el Crimen</h3>
+                    </div>
+                    <button id="btnHint" class="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#D4A359] font-medium transition cursor-pointer">
+                        💡 Pista Rápida
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
+                    <div>
+                        <label class="block text-[11px] font-mono-case uppercase text-stone-300 mb-1">1. ¿Quién es el Asesino?</label>
+                        <select id="selectKiller" class="w-full rounded-xl bg-white/10 border border-white/20 text-white text-xs font-semibold px-3 py-2 focus:outline-none focus:border-[#D4A359]">
+                            <option value="" class="text-black">-- Elegir sospechoso --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-mono-case uppercase text-stone-300 mb-1">2. Habitación de la Víctima</label>
+                        <select id="selectVictimRoom" class="w-full rounded-xl bg-white/10 border border-white/20 text-white text-xs font-semibold px-3 py-2 focus:outline-none focus:border-[#D4A359]">
+                            <option value="" class="text-black">-- Elegir estancia --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button id="btnAccuse" class="w-full py-2.5 px-4 rounded-xl bg-[#C83E3B] hover:bg-[#b0322f] text-white font-bold text-sm tracking-wide shadow transition flex items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>PRESENTAR ACUSACIÓN FINAL</span>
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- MODAL DE VICTORIA / RESOLUCIÓN DEL CASO -->
+    <div id="victoryModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="theme-card border-2 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-pop text-center">
+            <div class="w-14 h-14 rounded-full bg-[#D4A359]/25 text-[#9A6B21] dark:text-[#FACC15] flex items-center justify-center mx-auto mb-3 border border-[#D4A359]">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <span class="font-mono-case text-xs uppercase tracking-widest text-[#C83E3B] dark:text-[#F87171] font-bold">¡CASO CERRADO!</span>
+            <h2 class="font-editorial font-black text-2xl sm:text-3xl theme-text mt-1 mb-2">Deducción Magistral</h2>
+            <p id="victorySummary" class="text-sm theme-text opacity-85 leading-relaxed mb-4"></p>
+            
+            <div class="theme-subtle border rounded-xl p-3 mb-5 text-left text-xs space-y-1.5 font-mono-case">
+                <div class="flex justify-between"><span class="theme-muted">TIEMPO DE RESOLUCIÓN:</span><span id="victoryTime" class="font-bold theme-text">00:00</span></div>
+                <div class="flex justify-between"><span class="theme-muted">NIVEL DEL EXPEDIENTE:</span><span id="victoryLevel" class="font-bold theme-text">5×5</span></div>
+            </div>
+
+            <div class="flex gap-2.5">
+                <button id="btnCloseVictory" class="flex-1 py-2.5 px-4 rounded-xl border theme-subtle theme-text text-xs font-semibold hover:opacity-85 transition cursor-pointer">
+                    Ver Plano Resuelto
+                </button>
+                <button id="btnNextCaseModal" class="flex-1 py-2.5 px-4 rounded-xl bg-[#1E242B] dark:bg-[#D4A359] dark:text-[#0F141C] text-white text-xs font-semibold hover:opacity-90 transition cursor-pointer">
+                    Siguiente Caso →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TUTORIAL "¿CÓMO JUGAR?" -->
+    <div id="tutorialModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="theme-card border-2 rounded-2xl max-w-lg w-full p-6 shadow-2xl animate-pop max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b pb-3 mb-4" style="border-color: var(--border-subtle);">
+                <h2 class="font-editorial font-black text-2xl theme-text">Cómo Jugar a Murdoku</h2>
+                <button id="btnCloseTutorial" class="w-8 h-8 rounded-lg theme-subtle theme-text hover:opacity-80 flex items-center justify-center font-bold cursor-pointer">✕</button>
+            </div>
+
+            <div class="space-y-4 text-xs sm:text-sm theme-text opacity-90 leading-relaxed">
+                <div class="flex gap-3 items-start">
+                    <div class="w-7 h-7 rounded-lg bg-[#1E242B] dark:bg-[#D4A359] dark:text-[#0F141C] text-white font-bold flex items-center justify-center shrink-0 mt-0.5">1</div>
+                    <div>
+                        <h4 class="font-bold theme-text">Las 3 Reglas de Oro (Tipo Sudoku)</h4>
+                        <p>Debes ubicar a todos los personajes en el plano de la mansión cumpliendo siempre:</p>
+                        <ul class="list-disc ml-4 mt-1 space-y-0.5 text-xs">
+                            <li>Exactamente <strong>1 personaje por fila</strong>.</li>
+                            <li>Exactamente <strong>1 personaje por columna</strong>.</li>
+                            <li>Exactamente <strong>1 personaje por habitación</strong> (delimitada por muros gruesos y color propio).</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 items-start">
+                    <div class="w-7 h-7 rounded-lg bg-[#D4A359] text-[#1E242B] font-bold flex items-center justify-center shrink-0 mt-0.5">2</div>
+                    <div>
+                        <h4 class="font-bold theme-text">Pistas, Descartes (✕) y Notas</h4>
+                        <p>Usa las pistas para descartar casillas imposibles con <strong>✕</strong> (o clic derecho) y usa el <strong>modo Notas</strong> para apuntar candidatos en cada celda. Cuando coloques un personaje, el juego puede descartar automáticamente su fila, columna y habitación.</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 items-start">
+                    <div class="w-7 h-7 rounded-lg bg-[#C83E3B] text-white font-bold flex items-center justify-center shrink-0 mt-0.5">3</div>
+                    <div>
+                        <h4 class="font-bold theme-text">Descubre al Asesino</h4>
+                        <p>Uno de los personajes es la <strong>VÍCTIMA</strong>. Una vez que todos estén ubicados en el plano, aplica la <em>Regla del Crimen</em> del caso (por ejemplo: <em>"El asesino quedó en la misma fila o columna despejada que la Víctima"</em>) y presenta tu acusación.</p>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btnStartPlaying" class="mt-6 w-full py-2.5 rounded-xl bg-[#1E242B] dark:bg-[#D4A359] dark:text-[#0F141C] text-white font-semibold text-sm hover:opacity-90 transition cursor-pointer">
+                ¡Entendido, a investigar!
+            </button>
+        </div>
+    </div>
+
+    <!-- MOTOR DEL JUEGO MURDOKU -->
+    <script>
+        /**
+         * CATÁLOGO DE PERSONAJES Y HABITACIONES DE LA MANSIÓN
+         */
+        const CHARACTERS_POOL = [
+            {
+                id: 'lord',
+                name: 'Lord Blackwood',
+                short: 'Blackwood',
+                role: 'Anfitrión',
+                color: '#1D4ED8',
+                svg: `<svg viewBox="0 0 40 40" class="w-full h-full"><circle cx="20" cy="20" r="18" fill="#1D4ED8"/><circle cx="20" cy="15" r="6" fill="#FDE68A"/><path d="M10 33c1.5-6 6-8 10-8s8.5 2 10 8" fill="#1E3A8A"/><circle cx="23" cy="14" r="2.2" fill="none" stroke="#FFF" stroke-width="1.2"/></svg>`
+            },
+            {
+                id: 'lady',
+                name: 'Lady Escarlata',
+                short: 'Escarlata',
+                role: 'Heredera',
+                color: '#BE123C',
+                svg: `<svg viewBox="0 0 40 40" class="w-full h-full"><circle cx="20" cy="20" r="18" fill="#BE123C"/><path d="M12 16c0-5 16-5 16 0v6H12v-6z" fill="#4C0519"/><circle cx="20" cy="16" r="5.5" fill="#FDE68A"/><path d="M10 33c2-6 6-8 10-8s8 2 10 8" fill="#881337"/></svg>`
+            },
+            {
+                id: 'prof',
+                name: 'Prof. Plum',
+                short: 'Prof. Plum',
+                role: 'Académico',
+                color: '#6D28D9',
+                svg: `<svg viewBox="0 0 40 40" class="w-full h-full"><circle cx="20" cy="20" r="18" fill="#6D28D9"/><circle cx="20" cy="15" r="6" fill="#FCD34D"/><rect x="15" y="13.5" width="4" height="2.5" rx="0.5" fill="none" stroke="#1E1B4B" stroke-width="1.2"/><rect x="21" y="13.5" width="4" height="2.5" rx="0.5" fill="none" stroke="#1E1B4B" stroke-width="1.2"/><path d="M10 33c1.5-6 6-8 10-8s8.5 2 10 8" fill="#4C1D95"/></svg>`
+            },
+            {
+                id: 'col',
+                name: 'Coronel Mostaza',
+                short: 'Mostaza',
+                role: 'Militar',
+                color: '#B45309',
+                svg: `<svg viewBox="0 0 40 40" class="w-full h-full"><circle cx="20" cy="20" r="18" fill="#B45309"/><circle cx="20" cy="15" r="6" fill="#FDE68A"/><path d="M16 18.5c2 1.5 6 1.5 8 0" stroke="#FFF" stroke-width="2" stroke-linecap="round"/><path d="M10 33c1.5-6 6-8 10-8s8.5 2 10 8" fill="#78350F"/></svg>`
+            },
+            {
+                id: 'doc',
+                name: 'Dra. Orquídea',
+                short: 'Orquídea',
+                role: 'Botánica',
+                color: '#047857',
+                svg: `<svg viewBox="0 0 40 40" class="w-full h-full"><circle cx="20" cy="20" r="18" fill="#047857"/><circle cx="20" cy="15" r="5.8" fill="#FDE68A"/><circle cx="26" cy="11" r="2.5" fill="#F472B6"/><path d="M10 33c1.5-6 6-8 10-8s8.5 2 10 8" fill="#064E3B"/></svg>`
+            },
+            {
+                id: 'butler',
+                name: 'Mayordomo Gris',
+                short: 'Mayordomo',
+                role: 'Servicio',
+                color: '#334155',
+                svg: `<svg viewBox="0 0 40 40" class="w-full h-full"><circle cx="20" cy="20" r="18" fill="#334155"/><circle cx="20" cy="15" r="6" fill="#FDE68A"/><path d="M10 33c1.5-6 6-8 10-8s8.5 2 10 8" fill="#0F172A"/><path d="M18 25l2 3 2-3" fill="#FFF"/></svg>`
+            }
+        ];
+
+        const VICTIM_TEMPLATE = {
+            id: 'victim',
+            name: 'Sr. Boddy (Víctima)',
+            short: 'VÍCTIMA',
+            role: 'Víctima',
+            isVictim: true,
+            color: '#C83E3B',
+            svg: `<svg viewBox="0 0 40 40" class="w-full h-full"><circle cx="20" cy="20" r="18" fill="#C83E3B"/><circle cx="20" cy="15" r="6" fill="#FECACA"/><path d="M17 13l2 2m0-2l-2 2M21 13l2 2m0-2l-2 2" stroke="#7F1D1D" stroke-width="1.3" stroke-linecap="round"/><path d="M10 33c1.5-6 6-8 10-8s8.5 2 10 8" fill="#7F1D1D"/></svg>`
+        };
+
+        const ROOMS_CATALOG = [
+            { name: 'Biblioteca', color: '#FEF3C7', darkColor: '#3B3018', border: '#D97706', icon: '📚' },
+            { name: 'Invernadero', color: '#DCFCE7', darkColor: '#163326', border: '#16A34A', icon: '🌿' },
+            { name: 'Estudio', color: '#DBEAFE', darkColor: '#1B2D48', border: '#2563EB', icon: '🕯️' },
+            { name: 'Bodega', color: '#F3E8FF', darkColor: '#2E1F47', border: '#7E22CE', icon: '🍷' },
+            { name: 'Salón Rojo', color: '#FFE4E6', darkColor: '#3D1D26', border: '#E11D48', icon: '🎻' },
+            { name: 'Vestíbulo', color: '#F1F5F9', darkColor: '#242E3D', border: '#475569', icon: '🕰️' }
+        ];
+
+        const CASE_SCENARIOS = [
+            {
+                title: 'Medianoche en la Mansión Ravenswood',
+                story: 'Durante una tormenta eléctrica, se escuchó un grito en el ala principal. Al restablecerse las luces, cada invitado estaba en una estancia distinta siguiendo el protocolo de la casa (1 persona por fila, columna y habitación).'
+            },
+            {
+                title: 'El Testamento del Conde Valmont',
+                story: 'Minutos antes de la lectura del testamento, el Sr. Boddy fue hallado sin vida. Nadie pudo abandonar su cuadrante sin ser visto por las cámaras del pasillo.'
+            },
+            {
+                title: 'La Gala de Máscaras de Otoño',
+                story: 'A las 23:45 sonaron las campanadas y se cerraron las puertas automáticas de la mansión. Las posiciones exactas de cada asistente revelan quién tuvo acceso directo a la víctima.'
+            }
+        ];
+
+        /**
+         * GENERADOR DE NÚMEROS ALEATORIOS (PRNG con semilla para Caso Diario)
+         */
+        function createRng(seed) {
+            let s = seed % 2147483647;
+            if (s <= 0) s += 2147483646;
+            return function() {
+                s = (s * 16807) % 2147483647;
+                return (s - 1) / 2147483646;
+            };
+        }
+
+        function shuffleArray(arr, rng = Math.random) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        /**
+         * GENERADOR DE PLANO ARQUITECTÓNICO POR REGIONES CONECTADAS (N regiones de N celdas)
+         */
+        function generateConnectedRegions(n, rng = Math.random) {
+            for (let attempt = 0; attempt < 250; attempt++) {
+                const grid = Array.from({ length: n }, () => Array(n).fill(-1));
+                const cells = [];
+                for (let r = 0; r < n; r++) {
+                    for (let c = 0; c < n; c++) cells.push([r, c]);
+                }
+
+                // Elegir N semillas iniciales bien distribuidas
+                const shuffledCells = shuffleArray(cells, rng);
+                const regions = [];
+                for (let i = 0; i < n; i++) {
+                    const [sr, sc] = shuffledCells[i];
+                    grid[sr][sc] = i;
+                    regions.push([[sr, sc]]);
+                }
+
+                let stuck = false;
+                while (!stuck) {
+                    // Buscar regiones incompletas (< n celdas) ordenadas por menor tamaño
+                    const incomplete = regions
+                        .map((cellsList, idx) => ({ idx, cellsList }))
+                        .filter(item => item.cellsList.length < n);
+
+                    if (incomplete.length === 0) {
+                        return grid; // ¡Plano válido con N habitaciones conectadas de tamaño N!
+                    }
+
+                    incomplete.sort((a, b) => a.cellsList.length - b.cellsList.length);
+                    let grew = false;
+
+                    for (const reg of incomplete) {
+                        const frontier = [];
+                        for (const [r, c] of reg.cellsList) {
+                            const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+                            for (const [dr, dc] of dirs) {
+                                const nr = r + dr, nc = c + dc;
+                                if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] === -1) {
+                                    frontier.push([nr, nc]);
+                                }
+                            }
+                        }
+                        if (frontier.length > 0) {
+                            const [pickR, pickC] = frontier[Math.floor(rng() * frontier.length)];
+                            grid[pickR][pickC] = reg.idx;
+                            reg.cellsList.push([pickR, pickC]);
+                            grew = true;
+                            break;
+                        }
+                    }
+
+                    if (!grew) stuck = true;
+                }
+            }
+
+            // Fallback seguro (bandas horizontales ligeramente desplazadas)
+            return Array.from({ length: n }, (_, r) =>
+                Array.from({ length: n }, (_, c) => (r + Math.floor(c / 2)) % n)
+            );
+        }
+
+        /**
+         * GENERADOR DE SOLUCIÓN VÁLIDA (1 personaje por fila, columna y habitación)
+         */
+        function generateValidSolution(n, roomGrid, rng = Math.random) {
+            const colUsed = Array(n).fill(false);
+            const roomUsed = Array(n).fill(false);
+            const solutionCols = Array(n).fill(-1);
+
+            function backtrack(row) {
+                if (row === n) return true;
+                const colsOrder = shuffleArray(Array.from({ length: n }, (_, i) => i), rng);
+                for (const col of colsOrder) {
+                    const room = roomGrid[row][col];
+                    if (!colUsed[col] && !roomUsed[room]) {
+                        colUsed[col] = true;
+                        roomUsed[room] = true;
+                        solutionCols[row] = col;
+                        if (backtrack(row + 1)) return true;
+                        colUsed[col] = false;
+                        roomUsed[room] = false;
+                        solutionCols[row] = -1;
+                    }
+                }
+                return false;
+            }
+
+            return backtrack(0) ? solutionCols : null;
+        }
+
+        /**
+         * GENERADOR DE PUZLE COMPLETO CON VERIFICACIÓN DE SOLUCIÓN ÚNICA
+         */
+        function buildMurdokuPuzzle(n, seed = null) {
+            const rng = seed !== null ? createRng(seed) : Math.random;
+            const caseNumber = seed !== null ? (seed % 900) + 100 : Math.floor(100 + Math.random() * 899);
+
+            // 1. Generar plano de habitaciones y solución
+            let roomGrid, solutionCols;
+            while (true) {
+                roomGrid = generateConnectedRegions(n, rng);
+                solutionCols = generateValidSolution(n, roomGrid, rng);
+                if (solutionCols) break;
+            }
+
+            // 2. Elegir habitaciones y personajes (N-1 sospechosos + 1 Víctima)
+            const roomsMeta = shuffleArray(ROOMS_CATALOG, rng).slice(0, n);
+            const suspects = shuffleArray(CHARACTERS_POOL, rng).slice(0, n - 1);
+            const victimIndex = n - 1;
+            const characters = [...suspects, VICTIM_TEMPLATE];
+
+            // Asignar a cada fila un personaje distinto (rowToChar[r] = charIndex)
+            const rowToChar = shuffleArray(Array.from({ length: n }, (_, i) => i), rng);
+            const charPositions = Array(n).fill(null); // charIdx -> { r, c, room }
+
+            for (let r = 0; r < n; r++) {
+                const c = solutionCols[r];
+                const charIdx = rowToChar[r];
+                charPositions[charIdx] = { r, c, room: roomGrid[r][c] };
+            }
+
+            // 3. Determinar al Asesino mediante una regla espacial inequívoca respecto a la Víctima
+            const vicPos = charPositions[victimIndex];
+            const candidatesWithDist = [];
+            for (let i = 0; i < n - 1; i++) {
+                const pos = charPositions[i];
+                const manhattan = Math.abs(pos.r - vicPos.r) + Math.abs(pos.c - vicPos.c);
+                const chebyshev = Math.max(Math.abs(pos.r - vicPos.r), Math.abs(pos.c - vicPos.c));
+                candidatesWithDist.push({ charIdx: i, manhattan, chebyshev, pos });
+            }
+
+            // Ordenar por cercanía Manhattan a la víctima
+            candidatesWithDist.sort((a, b) => a.manhattan - b.manhattan);
+            const killerIdx = candidatesWithDist[0].charIdx;
+            const secondClosest = candidatesWithDist[1];
+
+            let murderRuleText = '';
+            if (candidatesWithDist[0].manhattan < secondClosest.manhattan) {
+                murderRuleText = `El asesino es el sospechoso ubicado a menor distancia en pasos ortogonales (casillas horizontales/verticales) de ${VICTIM_TEMPLATE.name}.`;
+            } else {
+                // Desempate determinista por fila/columna o proximidad
+                const killerPos = charPositions[killerIdx];
+                if (killerPos.r < vicPos.r) {
+                    murderRuleText = `Entre los sospechosos más cercanos a ${VICTIM_TEMPLATE.name}, el asesino es quien se encontraba más al Norte (fila superior).`;
+                } else if (killerPos.r > vicPos.r) {
+                    murderRuleText = `Entre los sospechosos más cercanos a ${VICTIM_TEMPLATE.name}, el asesino es quien se encontraba más al Sur (fila inferior).`;
+                } else if (killerPos.c < vicPos.c) {
+                    murderRuleText = `Entre los sospechosos más cercanos a ${VICTIM_TEMPLATE.name}, el asesino es quien se encontraba más al Oeste (columna izquierda).`;
+                } else {
+                    murderRuleText = `Entre los sospechosos más cercanos a ${VICTIM_TEMPLATE.name}, el asesino es quien se encontraba más al Este (columna derecha).`;
+                }
+            }
+
+            // 4. Generar banco de pistas verdaderas y seleccionar el conjunto mínimo que garantice solución única
+            const colLabels = ['A', 'B', 'C', 'D', 'E', 'F'];
+            const allClues = [];
+
+            // A) Pistas de habitación exacta o descartada
+            for (let i = 0; i < n; i++) {
+                const ch = characters[i];
+                const pos = charPositions[i];
+                allClues.push({
+                    type: 'in_room',
+                    charIdx: i,
+                    roomIdx: pos.room,
+                    weight: 3,
+                    text: `<strong>${ch.name}</strong> fue visto dentro de <strong>${roomsMeta[pos.room].icon} ${roomsMeta[pos.room].name}</strong>.`
+                });
+
+                // Pistas negativas de habitación
+                for (let rm = 0; rm < n; rm++) {
+                    if (rm !== pos.room) {
+                        allClues.push({
+                            type: 'not_room',
+                            charIdx: i,
+                            roomIdx: rm,
+                            weight: 1,
+                            text: `<strong>${ch.name}</strong> tiene coartada confirmada: nunca entró en <strong>${roomsMeta[rm].name}</strong>.`
+                        });
+                    }
+                }
+
+                // Pistas de fila o columna
+                allClues.push({
+                    type: 'in_row',
+                    charIdx: i,
+                    row: pos.r,
+                    weight: 2,
+                    text: `Las huellas de <strong>${ch.name}</strong> se hallaron a lo largo de la <strong>Fila ${pos.r + 1}</strong>.`
+                });
+                allClues.push({
+                    type: 'in_col',
+                    charIdx: i,
+                    col: pos.c,
+                    weight: 2,
+                    text: `<strong>${ch.name}</strong> permaneció en la <strong>Columna ${colLabels[pos.c]}</strong>.`
+                });
+
+                // Pistas de fila/columna descartada
+                const wrongRow = (pos.r + 1) % n;
+                allClues.push({
+                    type: 'not_row',
+                    charIdx: i,
+                    row: wrongRow,
+                    weight: 1,
+                    text: `<strong>${ch.name}</strong> no estuvo en ningún momento en la <strong>Fila ${wrongRow + 1}</strong>.`
+                });
+            }
+
+            // B) Pistas relacionales entre personajes (adyacencia, misma línea o distancia)
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    const p1 = charPositions[i];
+                    const p2 = charPositions[j];
+                    const dr = Math.abs(p1.r - p2.r);
+                    const dc = Math.abs(p1.c - p2.c);
+
+                    if (dr <= 1 && dc <= 1) {
+                        allClues.push({
+                            type: 'adjacent',
+                            c1: i,
+                            c2: j,
+                            weight: 2,
+                            text: `<strong>${characters[i].name}</strong> y <strong>${characters[j].name}</strong> quedaron en casillas adyacentes (incluso en diagonal).`
+                        });
+                    } else if (dr + dc >= n + 1) {
+                        allClues.push({
+                            type: 'far',
+                            c1: i,
+                            c2: j,
+                            weight: 1,
+                            text: `<strong>${characters[i].name}</strong> y <strong>${characters[j].name}</strong> estuvieron separados por al menos ${dr + dc} pasos.`
+                        });
+                    }
+
+                    if (p1.r < p2.r) {
+                        allClues.push({
+                            type: 'north_of',
+                            c1: i,
+                            c2: j,
+                            weight: 1,
+                            text: `<strong>${characters[i].name}</strong> estaba situado en una fila más al Norte que <strong>${characters[j].name}</strong>.`
+                        });
+                    }
+                }
+            }
+
+            // Seleccionar pistas hasta que el solucionador confirme exactamente 1 solución posible
+            const shuffledClues = shuffleArray(allClues, rng);
+            const chosenClues = [];
+            let prePlaced = []; // Si hiciera falta revelar 1 personaje inicial en niveles complejos
+
+            for (const clue of shuffledClues) {
+                chosenClues.push(clue);
+                const count = countSolutions(n, roomGrid, chosenClues, prePlaced);
+                if (count === 1) break;
+            }
+
+            // Si tras todas las pistas aún hubiera >1 solución, revelar 1 posición inicial como pista ancla
+            if (countSolutions(n, roomGrid, chosenClues, prePlaced) > 1) {
+                const anchorChar = 0;
+                prePlaced.push({
+                    charIdx: anchorChar,
+                    r: charPositions[anchorChar].r,
+                    c: charPositions[anchorChar].c
+                });
+            }
+
+            // Limpiar pistas redundantes manteniendo unicidad
+            const minimalClues = [];
+            for (let i = 0; i < chosenClues.length; i++) {
+                const testSet = chosenClues.filter((_, idx) => idx !== i);
+                if (countSolutions(n, roomGrid, testSet, prePlaced) !== 1) {
+                    minimalClues.push(chosenClues[i]);
+                } else {
+                    chosenClues.splice(i, 1);
+                    i--;
+                }
+            }
+
+            const scenario = CASE_SCENARIOS[caseNumber % CASE_SCENARIOS.length];
+
+            return {
+                n,
+                caseNumber,
+                title: scenario.title,
+                story: scenario.story,
+                murderRuleText,
+                roomGrid,
+                roomsMeta,
+                characters,
+                charPositions,
+                victimIndex,
+                victimRoomIdx: vicPos.room,
+                killerIdx,
+                clues: minimalClues.length > 0 ? minimalClues : chosenClues.slice(0, n + 2),
+                prePlaced
+            };
+        }
+
+        /**
+         * SOLUCIONADOR DE BACKTRACKING PARA GARANTIZAR UNICIDAD DEL PUZLE
+         */
+        function countSolutions(n, roomGrid, clues, prePlaced) {
+            let solutions = 0;
+            const pos = Array(n).fill(null); // charIdx -> {r, c}
+            const usedRow = Array(n).fill(false);
+            const usedCol = Array(n).fill(false);
+            const usedRoom = Array(n).fill(false);
+
+            for (const item of prePlaced) {
+                pos[item.charIdx] = { r: item.r, c: item.c };
+                usedRow[item.r] = true;
+                usedCol[item.c] = true;
+                usedRoom[roomGrid[item.r][item.c]] = true;
+            }
+
+            function isConsistentPartial(charIdx, r, c) {
+                const rm = roomGrid[r][c];
+                for (const clue of clues) {
+                    if (clue.type === 'in_room' && clue.charIdx === charIdx && rm !== clue.roomIdx) return false;
+                    if (clue.type === 'not_room' && clue.charIdx === charIdx && rm === clue.roomIdx) return false;
+                    if (clue.type === 'in_row' && clue.charIdx === charIdx && r !== clue.row) return false;
+                    if (clue.type === 'not_row' && clue.charIdx === charIdx && r === clue.row) return false;
+                    if (clue.type === 'in_col' && clue.charIdx === charIdx && c !== clue.col) return false;
+
+                    if (clue.type === 'adjacent' && (clue.c1 === charIdx || clue.c2 === charIdx)) {
+                        const other = clue.c1 === charIdx ? clue.c2 : clue.c1;
+                        if (pos[other]) {
+                            if (Math.abs(r - pos[other].r) > 1 || Math.abs(c - pos[other].c) > 1) return false;
+                        }
+                    }
+                    if (clue.type === 'far' && (clue.c1 === charIdx || clue.c2 === charIdx)) {
+                        const other = clue.c1 === charIdx ? clue.c2 : clue.c1;
+                        if (pos[other]) {
+                            if (Math.abs(r - pos[other].r) + Math.abs(c - pos[other].c) < n + 1) return false;
+                        }
+                    }
+                    if (clue.type === 'north_of') {
+                        if (clue.c1 === charIdx && pos[clue.c2] && !(r < pos[clue.c2].r)) return false;
+                        if (clue.c2 === charIdx && pos[clue.c1] && !(pos[clue.c1].r < r)) return false;
+                    }
+                }
+                return true;
+            }
+
+            function solve(charIdx) {
+                if (solutions > 1) return;
+                if (charIdx === n) {
+                    solutions++;
+                    return;
+                }
+                if (pos[charIdx] !== null) {
+                    solve(charIdx + 1);
+                    return;
+                }
+
+                for (let r = 0; r < n; r++) {
+                    if (usedRow[r]) continue;
+                    for (let c = 0; c < n; c++) {
+                        if (usedCol[c]) continue;
+                        const rm = roomGrid[r][c];
+                        if (usedRoom[rm]) continue;
+                        if (!isConsistentPartial(charIdx, r, c)) continue;
+
+                        pos[charIdx] = { r, c };
+                        usedRow[r] = true;
+                        usedCol[c] = true;
+                        usedRoom[rm] = true;
+
+                        solve(charIdx + 1);
+
+                        pos[charIdx] = null;
+                        usedRow[r] = false;
+                        usedCol[c] = false;
+                        usedRoom[rm] = false;
+                        if (solutions > 1) return;
+                    }
+                }
+            }
+
+            solve(0);
+            return solutions;
+        }
+
+        /**
+         * ESTADO GLOBAL DE LA INTERFAZ DE JUEGO
+         */
+        let gameState = {
+            size: 5,
+            puzzle: null,
+            // board[r][c] = { charIdx: number|null, crossed: boolean, notes: Set<number> }
+            board: [],
+            history: [],
+            selectedChar: 0,
+            toolMode: 'place', // 'place' | 'note' | 'cross'
+            startTime: Date.now(),
+            isSolved: false,
+            darkMode: false
+        };
+
+        /**
+         * Gestión de Modo Nocturno (Dark Mode) y Pantalla Completa (Fullscreen API)
+         */
+        function applyDarkMode(enabled) {
+            gameState.darkMode = enabled;
+            const htmlEl = document.documentElement;
+            const iconMoon = document.getElementById('iconMoon');
+            const iconSun = document.getElementById('iconSun');
+
+            if (enabled) {
+                htmlEl.classList.add('dark');
+                if (iconMoon) iconMoon.classList.add('hidden');
+                if (iconSun) iconSun.classList.remove('hidden');
+            } else {
+                htmlEl.classList.remove('dark');
+                if (iconMoon) iconMoon.classList.remove('hidden');
+                if (iconSun) iconSun.classList.add('hidden');
+            }
+
+            try {
+                localStorage.setItem('murdoku_dark_mode', enabled ? '1' : '0');
+            } catch (e) {
+                // Ignorar si localStorage está bloqueado en entorno aislado
+            }
+
+            if (gameState.puzzle) {
+                renderRoomsLegend();
+                renderGrid();
+                renderCharacterDock();
+                renderClues();
+            }
+        }
+
+        function initDarkMode() {
+            let saved = null;
+            try {
+                saved = localStorage.getItem('murdoku_dark_mode');
+            } catch (e) {}
+            if (saved === '1') {
+                applyDarkMode(true);
+            } else if (saved === '0') {
+                applyDarkMode(false);
+            } else {
+                const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                applyDarkMode(prefersDark);
+            }
+        }
+
+        function updateFullscreenIcons(isFull) {
+            const iconExpand = document.getElementById('iconExpand');
+            const iconCompress = document.getElementById('iconCompress');
+            if (!iconExpand || !iconCompress) return;
+
+            if (isFull) {
+                iconExpand.classList.add('hidden');
+                iconCompress.classList.remove('hidden');
+            } else {
+                iconExpand.classList.remove('hidden');
+                iconCompress.classList.add('hidden');
+            }
+        }
+
+        async function toggleFullscreen() {
+            const doc = document;
+            const docEl = document.documentElement;
+            const isNativeFs = !!(doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement);
+
+            try {
+                if (!isNativeFs && !document.body.classList.contains('theater-mode')) {
+                    if (docEl.requestFullscreen) {
+                        await docEl.requestFullscreen();
+                    } else if (docEl.webkitRequestFullscreen) {
+                        await docEl.webkitRequestFullscreen();
+                    } else {
+                        // Fallback modo teatro si el navegador no soporta Fullscreen API
+                        document.body.classList.add('theater-mode');
+                        updateFullscreenIcons(true);
+                    }
+                } else if (isNativeFs) {
+                    if (doc.exitFullscreen) {
+                        await doc.exitFullscreen();
+                    } else if (doc.webkitExitFullscreen) {
+                        await doc.webkitExitFullscreen();
+                    }
+                } else {
+                    document.body.classList.remove('theater-mode');
+                    updateFullscreenIcons(false);
+                }
+            } catch (err) {
+                // Fallback automático si un iframe sandbox restringe la Fullscreen API nativa
+                const active = document.body.classList.toggle('theater-mode');
+                updateFullscreenIcons(active);
+            }
+        }
+
+        function initBoardState(puzzle) {
+            const n = puzzle.n;
+            const board = Array.from({ length: n }, () =>
+                Array.from({ length: n }, () => ({
+                    charIdx: null,
+                    crossed: false,
+                    notes: new Set()
+                }))
+            );
+
+            // Colocar personajes ancla si existieran
+            for (const anchor of puzzle.prePlaced) {
+                board[anchor.r][anchor.c].charIdx = anchor.charIdx;
+                applyAutoCross(board, n, puzzle.roomGrid, anchor.r, anchor.c);
+            }
+
+            return board;
+        }
+
+        function cloneBoard(board) {
+            return board.map(row =>
+                row.map(cell => ({
+                    charIdx: cell.charIdx,
+                    crossed: cell.crossed,
+                    notes: new Set(cell.notes)
+                }))
+            );
+        }
+
+        function saveHistory() {
+            gameState.history.push(cloneBoard(gameState.board));
+            if (gameState.history.length > 40) gameState.history.shift();
+            updateUndoButton();
+        }
+
+        function applyAutoCross(board, n, roomGrid, targetR, targetC) {
+            const targetRoom = roomGrid[targetR][targetC];
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    if (r === targetR && c === targetC) continue;
+                    if (board[r][c].charIdx !== null) continue;
+                    if (r === targetR || c === targetC || roomGrid[r][c] === targetRoom) {
+                        board[r][c].crossed = true;
+                        board[r][c].notes.clear();
+                    }
+                }
+            }
+        }
+
+        /**
+         * INICIALIZAR O CARGAR UN NUEVO CASO
+         */
+        function loadNewPuzzle(size = gameState.size, seed = null) {
+            gameState.size = size;
+            const puzzle = buildMurdokuPuzzle(size, seed);
+            gameState.puzzle = puzzle;
+            gameState.board = initBoardState(puzzle);
+            gameState.history = [];
+            gameState.selectedChar = 0;
+            gameState.startTime = Date.now();
+            gameState.isSolved = false;
+
+            updateDifficultyButtons();
+            updateToolButtons();
+            updateUndoButton();
+            renderAll();
+        }
+
+        /**
+         * RENDERIZADO COMPLETO DE LA APLICACIÓN
+         */
+        function renderAll() {
+            const p = gameState.puzzle;
+            const n = p.n;
+
+            // Textos del caso
+            document.getElementById('caseBadge').textContent = `EXPEDIENTE #${p.caseNumber}`;
+            document.getElementById('caseGridSizeLabel').textContent = `PLANO ${n}×${n}`;
+            document.getElementById('caseTitle').textContent = p.title;
+            document.getElementById('caseStory').textContent = p.story;
+            document.getElementById('murderRuleText').textContent = p.murderRuleText;
+
+            // Encabezados de coordenadas A, B, C... y 1, 2, 3...
+            const colLabels = ['A', 'B', 'C', 'D', 'E', 'F'].slice(0, n);
+            const colHeaders = document.getElementById('colHeaders');
+            colHeaders.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+            colHeaders.innerHTML = colLabels.map(l => `<div>${l}</div>`).join('');
+
+            const rowHeaders = document.getElementById('rowHeaders');
+            rowHeaders.innerHTML = Array.from({ length: n }, (_, i) => `<div>${i + 1}</div>`).join('');
+
+            // Leyenda de habitaciones
+            renderRoomsLegend();
+
+            // Renderizar Tablero
+            renderGrid();
+
+            // Renderizar Dock de Personajes
+            renderCharacterDock();
+
+            // Renderizar Pistas
+            renderClues();
+
+            // Poblar selectores de acusación
+            populateAccusationSelects();
+        }
+
+        function renderRoomsLegend() {
+            const p = gameState.puzzle;
+            const isDark = gameState.darkMode;
+            const roomsLegend = document.getElementById('roomsLegend');
+            roomsLegend.innerHTML = p.roomsMeta.map((rm) => `
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors"
+                     style="background-color: ${isDark ? rm.darkColor : rm.color}; border-color: ${rm.border}77; color: var(--ink-dark);">
+                    <span>${rm.icon}</span>
+                    <span>${rm.name}</span>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * Renderiza la cuadrícula arquitectónica con muros gruesos entre habitaciones
+         */
+        function renderGrid() {
+            const p = gameState.puzzle;
+            const n = p.n;
+            const isDark = gameState.darkMode;
+            const gridEl = document.getElementById('mansionGrid');
+            gridEl.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+
+            // Detectar conflictos actuales en el tablero (misma fila, col o habitación)
+            const conflicts = detectBoardConflicts();
+
+            let html = '';
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    const roomIdx = p.roomGrid[r][c];
+                    const roomInfo = p.roomsMeta[roomIdx];
+                    const cell = gameState.board[r][c];
+                    const isConflict = conflicts.has(`${r},${c}`);
+                    const cellBg = isDark ? roomInfo.darkColor : roomInfo.color;
+
+                    // Muros arquitectónicos: borde grueso si cambia de habitación, fino si es la misma
+                    const topBorder = (r === 0 || p.roomGrid[r - 1][c] !== roomIdx)
+                        ? 'border-t-[3px] border-t-[var(--wall-color)]'
+                        : 'border-t border-t-[var(--wall-inner)]';
+                    const bottomBorder = (r === n - 1 || p.roomGrid[r + 1][c] !== roomIdx)
+                        ? 'border-b-[3px] border-b-[var(--wall-color)]'
+                        : 'border-b border-b-[var(--wall-inner)]';
+                    const leftBorder = (c === 0 || p.roomGrid[r][c - 1] !== roomIdx)
+                        ? 'border-l-[3px] border-l-[var(--wall-color)]'
+                        : 'border-l border-l-[var(--wall-inner)]';
+                    const rightBorder = (c === n - 1 || p.roomGrid[r][c + 1] !== roomIdx)
+                        ? 'border-r-[3px] border-r-[var(--wall-color)]'
+                        : 'border-r border-r-[var(--wall-inner)]';
+
+                    // Mostrar icono de la habitación en la celda superior-izquierda de cada región
+                    const isRoomLabelCell = isFirstCellOfRoom(r, c, roomIdx, p.roomGrid);
+
+                    let innerContent = '';
+                    if (cell.charIdx !== null) {
+                        const ch = p.characters[cell.charIdx];
+                        const badgeBg = ch.isVictim ? '#C83E3B' : (isDark ? '#0F141C' : '#1E242B');
+                        innerContent = `
+                            <div class="animate-pop flex flex-col items-center justify-center w-full h-full p-1">
+                                <div class="w-8 h-8 sm:w-10 sm:h-10 shrink-0">${ch.svg}</div>
+                                <span class="text-[10px] sm:text-[11px] font-bold leading-tight mt-0.5 px-1.5 py-0.2 rounded-full truncate max-w-full border border-white/15"
+                                      style="background-color: ${badgeBg}; color: #FFFFFF;">
+                                    ${ch.short}
+                                </span>
+                            </div>
+                        `;
+                    } else if (cell.crossed) {
+                        innerContent = `
+                            <span class="animate-pop text-lg sm:text-xl font-bold text-[#C83E3B]/80 dark:text-[#F87171]/85 select-none">✕</span>
+                        `;
+                    } else if (cell.notes.size > 0) {
+                        // Mini-cuadrícula de notas de candidatos
+                        const notesHtml = p.characters.map((ch, idx) => {
+                            const active = cell.notes.has(idx);
+                            return `<span class="text-[9px] leading-none font-bold truncate ${active ? 'opacity-100' : 'opacity-0'}" style="color: ${isDark ? '#F8FAFC' : ch.color}">${ch.short.slice(0, 4)}</span>`;
+                        }).join('');
+                        innerContent = `<div class="grid grid-cols-2 gap-x-1 gap-y-0.5 p-1 w-full h-full place-items-center pt-3">${notesHtml}</div>`;
+                    }
+
+                    html += `
+                        <div data-r="${r}" data-c="${c}"
+                             oncontextmenu="handleCellRightClick(event, ${r}, ${c})"
+                             onclick="handleCellClick(${r}, ${c})"
+                             style="background-color: ${cellBg}; --print-room-bg: ${roomInfo.color};"
+                             class="mansion-cell ${topBorder} ${bottomBorder} ${leftBorder} ${rightBorder} ${isConflict ? 'cell-conflict' : ''}">
+                            ${isRoomLabelCell ? `<span class="absolute top-0.5 left-1 text-[10px] opacity-80 pointer-events-none" title="${roomInfo.name}">${roomInfo.icon}</span>` : ''}
+                            ${innerContent}
+                        </div>
+                    `;
+                }
+            }
+
+            gridEl.innerHTML = html;
+
+            // Actualizar contador de ubicados
+            let placedCount = 0;
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    if (gameState.board[r][c].charIdx !== null) placedCount++;
+                }
+            }
+            document.getElementById('placedCounter').textContent = `${placedCount}/${n} ubicados`;
+        }
+
+        function isFirstCellOfRoom(r, c, roomIdx, roomGrid) {
+            const n = roomGrid.length;
+            for (let rr = 0; rr < n; rr++) {
+                for (let cc = 0; cc < n; cc++) {
+                    if (roomGrid[rr][cc] === roomIdx) {
+                        return rr === r && cc === c;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function detectBoardConflicts() {
+            const n = gameState.size;
+            const roomGrid = gameState.puzzle.roomGrid;
+            const conflicts = new Set();
+            const placed = [];
+
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    const ch = gameState.board[r][c].charIdx;
+                    if (ch !== null) placed.push({ r, c, ch, room: roomGrid[r][c] });
+                }
+            }
+
+            for (let i = 0; i < placed.length; i++) {
+                for (let j = i + 1; j < placed.length; j++) {
+                    const a = placed[i], b = placed[j];
+                    if (a.r === b.r || a.c === b.c || a.room === b.room || a.ch === b.ch) {
+                        conflicts.add(`${a.r},${a.c}`);
+                        conflicts.add(`${b.r},${b.c}`);
+                    }
+                }
+            }
+            return conflicts;
+        }
+
+        /**
+         * INTERACCIÓN CON EL TABLERO (Clic izquierdo y derecho)
+         */
+        function handleCellClick(r, c) {
+            if (gameState.isSolved) return;
+            const cell = gameState.board[r][c];
+            const n = gameState.size;
+            const roomGrid = gameState.puzzle.roomGrid;
+
+            // Verificar si es una celda bloqueada inicial
+            if (gameState.puzzle.prePlaced.some(a => a.r === r && a.c === c)) {
+                showToast('Esta posición es una pista ancla confirmada del expediente.', 'info');
+                return;
+            }
+
+            saveHistory();
+
+            if (gameState.toolMode === 'cross') {
+                if (cell.charIdx !== null) {
+                    cell.charIdx = null;
+                    cell.crossed = true;
+                } else {
+                    cell.crossed = !cell.crossed;
+                    cell.notes.clear();
+                }
+            } else if (gameState.toolMode === 'note') {
+                if (cell.charIdx !== null) cell.charIdx = null;
+                cell.crossed = false;
+                if (cell.notes.has(gameState.selectedChar)) {
+                    cell.notes.delete(gameState.selectedChar);
+                } else {
+                    cell.notes.add(gameState.selectedChar);
+                }
+            } else {
+                // Modo 'place'
+                if (cell.charIdx === gameState.selectedChar) {
+                    // Quitar personaje si se vuelve a pulsar la misma celda
+                    cell.charIdx = null;
+                } else {
+                    // Si este personaje ya estaba en otra celda, moverlo
+                    for (let rr = 0; rr < n; rr++) {
+                        for (let cc = 0; cc < n; cc++) {
+                            if (gameState.board[rr][cc].charIdx === gameState.selectedChar) {
+                                gameState.board[rr][cc].charIdx = null;
+                            }
+                        }
+                    }
+
+                    cell.charIdx = gameState.selectedChar;
+                    cell.crossed = false;
+                    cell.notes.clear();
+
+                    // Auto-descarte Sudoku (fila, columna y habitación)
+                    if (document.getElementById('chkAutoCross').checked) {
+                        applyAutoCross(gameState.board, n, roomGrid, r, c);
+                    }
+
+                    // Seleccionar automáticamente el siguiente personaje aún no colocado
+                    advanceToNextUnplacedChar();
+                }
+            }
+
+            renderGrid();
+            renderCharacterDock();
+        }
+
+        function handleCellRightClick(event, r, c) {
+            event.preventDefault();
+            if (gameState.isSolved) return;
+            if (gameState.puzzle.prePlaced.some(a => a.r === r && a.c === c)) return;
+
+            saveHistory();
+            const cell = gameState.board[r][c];
+            if (cell.charIdx !== null) {
+                cell.charIdx = null;
+                cell.crossed = true;
+            } else {
+                cell.crossed = !cell.crossed;
+                cell.notes.clear();
+            }
+            renderGrid();
+            renderCharacterDock();
+        }
+
+        function advanceToNextUnplacedChar() {
+            const n = gameState.size;
+            const placedChars = new Set();
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    if (gameState.board[r][c].charIdx !== null) {
+                        placedChars.add(gameState.board[r][c].charIdx);
+                    }
+                }
+            }
+            for (let offset = 1; offset <= n; offset++) {
+                const candidate = (gameState.selectedChar + offset) % n;
+                if (!placedChars.has(candidate)) {
+                    gameState.selectedChar = candidate;
+                    return;
+                }
+            }
+        }
+
+        function renderCharacterDock() {
+            const p = gameState.puzzle;
+            const n = p.n;
+            const isDark = gameState.darkMode;
+            const dock = document.getElementById('characterDock');
+
+            // Saber qué personajes ya están ubicados
+            const placedMap = new Map();
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    const idx = gameState.board[r][c].charIdx;
+                    if (idx !== null) placedMap.set(idx, { r, c });
+                }
+            }
+
+            dock.innerHTML = p.characters.map((ch, idx) => {
+                const isSelected = gameState.selectedChar === idx;
+                const isPlaced = placedMap.has(idx);
+
+                let cardStyle = '';
+                if (isSelected) {
+                    cardStyle = isDark
+                        ? 'border-[#D4A359] bg-[#D4A359] text-[#0F141C] shadow-sm'
+                        : 'border-[#1E242B] bg-[#1E242B] text-white shadow-sm';
+                } else if (isPlaced) {
+                    cardStyle = isDark
+                        ? 'border-slate-700/60 bg-slate-800/40 text-slate-400'
+                        : 'border-stone-200 bg-stone-50 text-[#1E242B]/55';
+                } else {
+                    cardStyle = isDark
+                        ? 'border-slate-700 bg-[#212B3B] hover:bg-[#293548] text-slate-100'
+                        : 'border-[#1E242B]/15 bg-white hover:bg-stone-50 text-[#1E242B]';
+                }
+
+                let subLabelClass = '';
+                if (ch.isVictim) {
+                    subLabelClass = isSelected
+                        ? (isDark ? 'text-[#991B1B] font-bold' : 'text-[#FCA5A5] font-bold')
+                        : (isDark ? 'text-[#F87171] font-bold' : 'text-[#C83E3B] font-bold');
+                } else {
+                    subLabelClass = isSelected
+                        ? (isDark ? 'text-[#0F141C]/80' : 'text-stone-300')
+                        : (isDark ? 'text-slate-400' : 'text-stone-500');
+                }
+
+                return `
+                    <button onclick="selectCharacter(${idx})"
+                            class="flex items-center gap-2 p-2 rounded-xl border text-left transition cursor-pointer ${cardStyle}">
+                        <div class="w-8 h-8 shrink-0 ${isPlaced && !isSelected ? 'opacity-60' : ''}">${ch.svg}</div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold truncate">${ch.name}</div>
+                            <div class="text-[10px] font-mono-case uppercase ${subLabelClass}">
+                                ${ch.isVictim ? '★ VÍCTIMA' : (isPlaced ? '✓ Ubicado' : ch.role)}
+                            </div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCharacter(idx) {
+            gameState.selectedChar = idx;
+            if (gameState.toolMode === 'cross') {
+                gameState.toolMode = 'place';
+                updateToolButtons();
+            }
+            renderCharacterDock();
+        }
+
+        /**
+         * RENDERIZADO DE PISTAS INTERACTIVAS
+         */
+        function renderClues() {
+            const clues = gameState.puzzle.clues;
+            const container = document.getElementById('cluesContainer');
+
+            // Conservar pistas ya tachadas si se cambia de tema (dark/light)
+            const previouslyChecked = new Set();
+            container.querySelectorAll('.checked-clue').forEach(el => {
+                previouslyChecked.add(parseInt(el.getAttribute('data-clue-idx'), 10));
+            });
+
+            container.innerHTML = clues.map((clue, idx) => {
+                const isChecked = previouslyChecked.has(idx);
+                return `
+                <li data-clue-idx="${idx}" onclick="toggleClueCheck(this)"
+                    class="clue-item ${isChecked ? 'checked-clue' : ''} group flex items-start gap-2.5 p-2.5 rounded-xl border theme-subtle hover:opacity-95 transition cursor-pointer select-none">
+                    <span class="clue-box w-4 h-4 rounded border flex items-center justify-center text-[10px] font-bold mt-0.5 shrink-0 ${
+                        isChecked
+                            ? 'bg-[#1E242B] dark:bg-[#D4A359] text-white dark:text-[#0F141C] border-[#1E242B] dark:border-[#D4A359]'
+                            : 'theme-card theme-text'
+                    }">${isChecked ? '✓' : ''}</span>
+                    <span class="clue-text text-xs sm:text-[13px] theme-text leading-snug ${isChecked ? 'line-through opacity-45' : ''}">${clue.text}</span>
+                </li>
+            `;
+            }).join('');
+
+            updateCluesCounter();
+        }
+
+        function toggleClueCheck(el) {
+            const box = el.querySelector('.clue-box');
+            const text = el.querySelector('.clue-text');
+            const checked = el.classList.toggle('checked-clue');
+
+            if (checked) {
+                box.textContent = '✓';
+                box.classList.remove('theme-card', 'theme-text');
+                box.classList.add('bg-[#1E242B]', 'dark:bg-[#D4A359]', 'text-white', 'dark:text-[#0F141C]', 'border-[#1E242B]', 'dark:border-[#D4A359]');
+                text.classList.add('line-through', 'opacity-45');
+            } else {
+                box.textContent = '';
+                box.classList.remove('bg-[#1E242B]', 'dark:bg-[#D4A359]', 'text-white', 'dark:text-[#0F141C]', 'border-[#1E242B]', 'dark:border-[#D4A359]');
+                box.classList.add('theme-card', 'theme-text');
+                text.classList.remove('line-through', 'opacity-45');
+            }
+            updateCluesCounter();
+        }
+
+        function updateCluesCounter() {
+            const total = gameState.puzzle.clues.length;
+            const checked = document.querySelectorAll('.checked-clue').length;
+            document.getElementById('cluesProgress').textContent = `${checked}/${total} revisadas`;
+        }
+
+        /**
+         * SELECTORES DE ACUSACIÓN Y VERIFICACIÓN DE VICTORIA
+         */
+        function populateAccusationSelects() {
+            const p = gameState.puzzle;
+            const selectKiller = document.getElementById('selectKiller');
+            const selectRoom = document.getElementById('selectVictimRoom');
+
+            selectKiller.innerHTML = `<option value="" class="text-black">-- Elegir sospechoso --</option>` +
+                p.characters
+                    .map((ch, idx) => ({ ch, idx }))
+                    .filter(item => !item.ch.isVictim)
+                    .map(item => `<option value="${item.idx}" class="text-black">${item.ch.name}</option>`)
+                    .join('');
+
+            selectRoom.innerHTML = `<option value="" class="text-black">-- Elegir estancia --</option>` +
+                p.roomsMeta
+                    .map((rm, idx) => `<option value="${idx}" class="text-black">${rm.icon} ${rm.name}</option>`)
+                    .join('');
+        }
+
+        function verifyAccusation() {
+            const p = gameState.puzzle;
+            const n = p.n;
+            const chosenKiller = document.getElementById('selectKiller').value;
+            const chosenRoom = document.getElementById('selectVictimRoom').value;
+
+            if (chosenKiller === '' || chosenRoom === '') {
+                showToast('Selecciona primero quién es el asesino y en qué habitación estaba la víctima.', 'warn');
+                return;
+            }
+
+            // 1. Comprobar que todos los personajes están colocados en el plano correctamente
+            let placedCount = 0;
+            let allPositionsCorrect = true;
+
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    const chIdx = gameState.board[r][c].charIdx;
+                    if (chIdx !== null) {
+                        placedCount++;
+                        const expected = p.charPositions[chIdx];
+                        if (expected.r !== r || expected.c !== c) {
+                            allPositionsCorrect = false;
+                        }
+                    }
+                }
+            }
+
+            if (placedCount < n) {
+                showToast(`Aún faltan personajes por ubicar en el plano (${placedCount}/${n}).`, 'warn');
+                return;
+            }
+
+            if (!allPositionsCorrect) {
+                showToast('Hay al menos un personaje en una posición incorrecta según las pistas. ¡Revisa el plano!', 'error');
+                return;
+            }
+
+            // 2. Comprobar deducción del crimen
+            const killerCorrect = parseInt(chosenKiller, 10) === p.killerIdx;
+            const roomCorrect = parseInt(chosenRoom, 10) === p.victimRoomIdx;
+
+            if (!roomCorrect) {
+                showToast('Las posiciones del plano son correctas, pero te has equivocado en la habitación de la víctima.', 'error');
+                return;
+            }
+
+            if (!killerCorrect) {
+                showToast('El plano es exacto, pero relee la "Regla del Crimen" para identificar al asesino correcto.', 'error');
+                return;
+            }
+
+            // ¡VICTORIA!
+            gameState.isSolved = true;
+            const elapsedSec = Math.floor((Date.now() - gameState.startTime) / 1000);
+            const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+            const secs = String(elapsedSec % 60).padStart(2, '0');
+
+            const killerName = p.characters[p.killerIdx].name;
+            const victimRoomName = p.roomsMeta[p.victimRoomIdx].name;
+
+            document.getElementById('victorySummary').innerHTML =
+                `Has reconstruido el plano completo de la mansión y demostrado que <strong>${killerName}</strong> asesinó a <strong>${VICTIM_TEMPLATE.name}</strong> en <strong>${victimRoomName}</strong>.`;
+            document.getElementById('victoryTime').textContent = `${mins}:${secs}`;
+            document.getElementById('victoryLevel').textContent = `${n}×${n} (${p.title})`;
+
+            document.getElementById('victoryModal').classList.remove('hidden');
+        }
+
+        /**
+         * PISTA RÁPIDA (Coloca o verifica 1 personaje correcto)
+         */
+        function giveQuickHint() {
+            if (gameState.isSolved) return;
+            const p = gameState.puzzle;
+            const n = p.n;
+
+            // Buscar un personaje que aún no esté en su celda correcta
+            for (let charIdx = 0; charIdx < n; charIdx++) {
+                const target = p.charPositions[charIdx];
+                if (gameState.board[target.r][target.c].charIdx !== charIdx) {
+                    saveHistory();
+                    // Quitarlo si estaba mal colocado en otro sitio
+                    for (let r = 0; r < n; r++) {
+                        for (let c = 0; c < n; c++) {
+                            if (gameState.board[r][c].charIdx === charIdx) {
+                                gameState.board[r][c].charIdx = null;
+                            }
+                        }
+                    }
+                    gameState.board[target.r][target.c].charIdx = charIdx;
+                    gameState.board[target.r][target.c].crossed = false;
+                    gameState.board[target.r][target.c].notes.clear();
+
+                    if (document.getElementById('chkAutoCross').checked) {
+                        applyAutoCross(gameState.board, n, p.roomGrid, target.r, target.c);
+                    }
+
+                    advanceToNextUnplacedChar();
+                    renderGrid();
+                    renderCharacterDock();
+                    const colLabels = ['A', 'B', 'C', 'D', 'E', 'F'];
+                    showToast(`Pista aplicada: ${p.characters[charIdx].name} estaba en ${colLabels[target.c]}${target.r + 1} (${p.roomsMeta[target.room].name}).`, 'info');
+                    return;
+                }
+            }
+
+            showToast('¡Todos los personajes ya están en su posición exacta! Ahora deduce quién es el asesino.', 'info');
+        }
+
+        /**
+         * UTILIDADES DE UI (Toasts, botones activos, historial)
+         */
+        let toastTimeout = null;
+        function showToast(msg, type = 'info') {
+            const banner = document.getElementById('toastBanner');
+            const textEl = document.getElementById('toastMessage');
+            textEl.textContent = msg;
+
+            banner.classList.remove('hidden', 'bg-[#1E242B]', 'text-white', 'border-[#D4A359]', 'bg-[#C83E3B]', 'border-red-300', 'bg-amber-900', 'border-amber-400');
+
+            if (type === 'error') {
+                banner.classList.add('bg-[#C83E3B]', 'text-white', 'border-red-300');
+            } else if (type === 'warn') {
+                banner.classList.add('bg-amber-900', 'text-white', 'border-amber-400');
+            } else {
+                banner.classList.add('bg-[#1E242B]', 'text-white', 'border-[#D4A359]');
+            }
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(hideToast, 4500);
+        }
+
+        function hideToast() {
+            document.getElementById('toastBanner').classList.add('hidden');
+        }
+
+        function updateUndoButton() {
+            document.getElementById('btnUndo').disabled = gameState.history.length === 0;
+        }
+
+        function updateDifficultyButtons() {
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                const s = parseInt(btn.getAttribute('data-size'), 10);
+                if (s === gameState.size) {
+                    btn.classList.add('bg-[#1E242B]', 'dark:bg-[#D4A359]', 'text-white', 'dark:text-[#0F141C]', 'shadow-sm');
+                    btn.classList.remove('theme-muted');
+                } else {
+                    btn.classList.remove('bg-[#1E242B]', 'dark:bg-[#D4A359]', 'text-white', 'dark:text-[#0F141C]', 'shadow-sm');
+                    btn.classList.add('theme-muted');
+                }
+            });
+        }
+
+        function updateToolButtons() {
+            const modes = {
+                place: document.getElementById('toolPlace'),
+                note: document.getElementById('toolNote'),
+                cross: document.getElementById('toolCross')
+            };
+            Object.entries(modes).forEach(([mode, btn]) => {
+                if (gameState.toolMode === mode) {
+                    btn.classList.add('bg-[#1E242B]', 'dark:bg-[#D4A359]', 'text-white', 'dark:text-[#0F141C]');
+                    btn.classList.remove('theme-subtle', 'theme-text', 'hover:opacity-85');
+                } else {
+                    btn.classList.remove('bg-[#1E242B]', 'dark:bg-[#D4A359]', 'text-white', 'dark:text-[#0F141C]');
+                    btn.classList.add('theme-subtle', 'theme-text', 'hover:opacity-85');
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Inicializar preferencia de Modo Nocturno
+            initDarkMode();
+
+            // Botón Modo Nocturno
+            document.getElementById('btnDarkMode').addEventListener('click', () => {
+                applyDarkMode(!gameState.darkMode);
+            });
+
+            // Botón Pantalla Completa y escucha de cambios nativos (ej. tecla ESC)
+            document.getElementById('btnFullscreen').addEventListener('click', toggleFullscreen);
+            ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
+                document.addEventListener(evt, () => {
+                    const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+                    if (!isFull) document.body.classList.remove('theater-mode');
+                    updateFullscreenIcons(isFull || document.body.classList.contains('theater-mode'));
+                });
+            });
+
+            // Dificultad
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const size = parseInt(btn.getAttribute('data-size'), 10);
+                    loadNewPuzzle(size);
+                });
+            });
+
+            // Nuevo caso aleatorio
+            document.getElementById('btnNewCase').addEventListener('click', () => {
+                loadNewPuzzle(gameState.size, null);
+                showToast('Nuevo caso generado con solución única verificada.', 'info');
+            });
+
+            // Caso Diario (semilla por fecha YYYYMMDD)
+            document.getElementById('btnDailyCase').addEventListener('click', () => {
+                const now = new Date();
+                const dailySeed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate() + gameState.size;
+                loadNewPuzzle(5, dailySeed);
+                showToast('Cargado el Caso Diario oficial de hoy (5×5).', 'info');
+            });
+
+            // Modos de herramienta
+            document.getElementById('toolPlace').addEventListener('click', () => {
+                gameState.toolMode = 'place';
+                updateToolButtons();
+            });
+            document.getElementById('toolNote').addEventListener('click', () => {
+                gameState.toolMode = 'note';
+                updateToolButtons();
+            });
+            document.getElementById('toolCross').addEventListener('click', () => {
+                gameState.toolMode = 'cross';
+                updateToolButtons();
+            });
+
+            // Deshacer y limpiar
+            document.getElementById('btnUndo').addEventListener('click', () => {
+                if (gameState.history.length === 0) return;
+                gameState.board = gameState.history.pop();
+                updateUndoButton();
+                renderGrid();
+                renderCharacterDock();
+            });
+
+            document.getElementById('btnResetBoard').addEventListener('click', () => {
+                saveHistory();
+                gameState.board = initBoardState(gameState.puzzle);
+                gameState.isSolved = false;
+                renderGrid();
+                renderCharacterDock();
+                showToast('Plano reiniciado.', 'info');
+            });
+
+            // Pista rápida y acusación
+            document.getElementById('btnHint').addEventListener('click', giveQuickHint);
+            document.getElementById('btnAccuse').addEventListener('click', verifyAccusation);
+
+            // Modales
+            document.getElementById('btnTutorial').addEventListener('click', () => {
+                document.getElementById('tutorialModal').classList.remove('hidden');
+            });
+            document.getElementById('btnCloseTutorial').addEventListener('click', () => {
+                document.getElementById('tutorialModal').classList.add('hidden');
+            });
+            document.getElementById('btnStartPlaying').addEventListener('click', () => {
+                document.getElementById('tutorialModal').classList.add('hidden');
+            });
+
+            document.getElementById('btnCloseVictory').addEventListener('click', () => {
+                document.getElementById('victoryModal').classList.add('hidden');
+            });
+            document.getElementById('btnNextCaseModal').addEventListener('click', () => {
+                document.getElementById('victoryModal').classList.add('hidden');
+                loadNewPuzzle(gameState.size, null);
+            });
+
+            // Imprimir
+            document.getElementById('btnPrint').addEventListener('click', () => {
+                window.print();
+            });
+
+            // Arrancar partida inicial en 5x5
+            loadNewPuzzle(5);
+        });
+    </script>
+</body>
+</html>
