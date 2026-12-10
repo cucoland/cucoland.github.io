@@ -1,0 +1,4417 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>AstroGato: Odisea Galáctica</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
+
+        :root {
+            --safe-top: env(safe-area-inset-top, 14px);
+            --safe-bottom: env(safe-area-inset-bottom, 16px);
+            --safe-left: env(safe-area-inset-left, 16px);
+            --safe-right: env(safe-area-inset-right, 16px);
+            --accent-cyan: #38bdf8;
+            --accent-gold: #fde047;
+            --accent-pink: #f472b6;
+            --bg-dark: #060711;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #03040a;
+            font-family: 'Fredoka', sans-serif;
+            touch-action: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #f8fafc;
+        }
+
+        /* Contenedor fluido adaptado a cualquier orientación (vertical y horizontal) */
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100dvh;
+            background: var(--bg-dark);
+            overflow: hidden;
+        }
+
+        canvas#gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* =====================================================================
+           CAPA HUD SUPERIOR EN PARTIDA
+           ===================================================================== */
+        .ui-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: calc(var(--safe-top) + 6px) max(18px, var(--safe-right)) calc(var(--safe-bottom) + 8px) max(18px, var(--safe-left));
+            z-index: 10;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            width: 100%;
+            gap: 8px;
+        }
+
+        .hud-left {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            transition: opacity 0.25s ease;
+        }
+
+        .score-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .current-score {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 4px 14px rgba(56, 189, 248, 0.55), 0 2px 0 #0f172a;
+            line-height: 1;
+            transition: transform 0.1s ease-out, color 0.15s;
+        }
+
+        .score-pop {
+            transform: scale(1.22);
+            color: var(--accent-gold);
+        }
+
+        .sector-pill {
+            background: rgba(56, 189, 248, 0.2);
+            border: 1px solid rgba(56, 189, 248, 0.48);
+            color: #bae6fd;
+            font-size: 0.74rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 10px;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+        }
+
+        .level-progress-track {
+            width: 148px;
+            height: 7px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 99px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        .level-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #38bdf8, #fde047);
+            border-radius: 99px;
+            transition: width 0.25s ease-out;
+        }
+
+        /* Medidor de Combo y Modo Fiebre */
+        .combo-box {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            margin-top: 2px;
+            opacity: 0;
+            transform: translateX(-10px);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .combo-box.active {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .combo-label-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .combo-mult {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #fde047;
+            text-shadow: 0 2px 8px rgba(245, 158, 11, 0.6);
+        }
+
+        .fever-tag {
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 8px;
+            background: linear-gradient(90deg, #ec4899, #f59e0b, #38bdf8);
+            color: #ffffff;
+            letter-spacing: 0.5px;
+            animation: feverPulse 0.6s infinite alternate;
+        }
+
+        @keyframes feverPulse {
+            from { transform: scale(0.96); filter: brightness(1); }
+            to { transform: scale(1.06); filter: brightness(1.25); }
+        }
+
+        .combo-track {
+            width: 132px;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .combo-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #f59e0b, #fde047);
+            transition: width 0.06s linear;
+        }
+
+        .combo-fill.fever {
+            background: linear-gradient(90deg, #ec4899, #fde047, #22d3ee);
+        }
+
+        .hud-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: auto;
+            transition: opacity 0.25s ease;
+        }
+
+        .coin-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(253, 224, 71, 0.45);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: var(--accent-gold);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .icon-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 15px;
+            background: rgba(30, 27, 75, 0.85);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+            transition: transform 0.08s ease, background 0.15s ease;
+        }
+
+        .icon-btn:active {
+            transform: scale(0.9);
+            background: rgba(56, 189, 248, 0.35);
+        }
+
+        /* Indicadores de Power-Ups Activos */
+        .active-powerups {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 4px;
+            width: 152px;
+        }
+
+        .pu-bar-item {
+            background: rgba(15, 23, 42, 0.84);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 11px;
+            padding: 4px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            backdrop-filter: blur(4px);
+        }
+
+        .pu-bar-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.74rem;
+            font-weight: 700;
+        }
+
+        .pu-track {
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .pu-fill {
+            height: 100%;
+            border-radius: 6px;
+        }
+
+        /* Banner flotante de Nivel / Evento */
+        .level-banner {
+            position: absolute;
+            top: 21%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            background: linear-gradient(135deg, rgba(30, 27, 75, 0.94), rgba(15, 23, 42, 0.96));
+            border: 2px solid #38bdf8;
+            box-shadow: 0 0 32px rgba(56, 189, 248, 0.5);
+            padding: 11px 22px;
+            border-radius: 22px;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.32s ease, transform 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 15;
+            width: 84%;
+            max-width: 360px;
+        }
+
+        .level-banner.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .level-banner-sub {
+            font-size: 0.8rem;
+            color: #38bdf8;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+        }
+
+        .level-banner-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-top: 2px;
+        }
+
+        /* Tutorial Táctil Inicial */
+        .tutorial-hint {
+            position: absolute;
+            bottom: 18%;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 14;
+            transition: opacity 0.35s ease;
+        }
+
+        .tutorial-hand {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: rgba(56, 189, 248, 0.25);
+            border: 2px solid #38bdf8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.7rem;
+            animation: thumbPress 1.1s infinite ease-in-out;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.5);
+        }
+
+        @keyframes thumbPress {
+            0%, 100% { transform: scale(1) translateY(0); }
+            50% { transform: scale(0.84) translateY(4px); background: rgba(253, 224, 71, 0.35); border-color: #fde047; }
+        }
+
+        .tutorial-text {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 6px 14px;
+            border-radius: 14px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #e0f2fe;
+            letter-spacing: 0.4px;
+            white-space: nowrap;
+        }
+
+        /* =====================================================================
+           PANTALLAS SUPERPUESTAS Y NAVEGACIÓN RESPONSIVA
+           ===================================================================== */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(6, 7, 17, 0.78);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: calc(var(--safe-top) + 8px) max(18px, var(--safe-right)) calc(var(--safe-bottom) + 10px) max(18px, var(--safe-left));
+            text-align: center;
+            pointer-events: auto;
+            z-index: 25;
+            transition: opacity 0.22s ease, visibility 0.22s ease;
+        }
+
+        .overlay-screen.transparent-bg {
+            background: radial-gradient(circle at 50% 34%, rgba(15, 23, 42, 0.15) 0%, rgba(6, 7, 17, 0.82) 100%);
+            backdrop-filter: blur(1.5px);
+        }
+
+        .hidden {
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+
+        .menu-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            z-index: 2;
+        }
+
+        .header-pills, .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .best-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .menu-body {
+            width: 100%;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+        }
+
+        .title-block {
+            margin-top: 2px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .game-title {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(180deg, #ffffff 10%, #38bdf8 55%, #a855f7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 6px 14px rgba(56, 189, 248, 0.45));
+            line-height: 0.96;
+            letter-spacing: 1px;
+        }
+
+        .game-subtitle {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: 2.5px;
+            margin-top: 4px;
+            text-transform: uppercase;
+        }
+
+        .char-showcase-card {
+            margin-top: min(158px, 21dvh);
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            padding: 7px 16px;
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            backdrop-filter: blur(6px);
+        }
+
+        .char-showcase-name {
+            font-size: 0.96rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .char-showcase-perk {
+            font-size: 0.78rem;
+            color: #7dd3fc;
+            font-weight: 600;
+        }
+
+        /* Botonera Principal y Barra Inferior */
+        .menu-actions {
+            width: 100%;
+            max-width: 360px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .primary-btn {
+            width: 100%;
+            min-height: 62px;
+            padding: 12px 22px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #090a16;
+            background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+            border: none;
+            border-radius: 24px;
+            box-shadow: 0 6px 0 #b45309, 0 14px 24px rgba(245, 158, 11, 0.42);
+            cursor: pointer;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .primary-btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 2px 0 #b45309, 0 6px 12px rgba(245, 158, 11, 0.4);
+        }
+
+        .bottom-nav-bar {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            width: 100%;
+        }
+
+        .nav-card-btn {
+            position: relative;
+            background: linear-gradient(180deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.98));
+            border: 1.5px solid rgba(255, 255, 255, 0.18);
+            border-radius: 20px;
+            padding: 10px 6px;
+            min-height: 70px;
+            color: #f8fafc;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.95);
+            transition: transform 0.08s ease;
+        }
+
+        .nav-card-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.95);
+        }
+
+        .nav-card-icon {
+            font-size: 1.4rem;
+            line-height: 1;
+        }
+
+        .badge-dot {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #ef4444;
+            color: white;
+            font-size: 0.72rem;
+            font-weight: 700;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #090a16;
+            animation: pulseDot 1.3s infinite;
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.18); }
+        }
+
+        /* =====================================================================
+           MODALES (HANGAR, TALLER, MISIONES/LOGROS, AJUSTES, PAUSA)
+           ===================================================================== */
+        .modal-card {
+            width: 100%;
+            max-width: 420px;
+            max-height: 86dvh;
+            background: linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%);
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            border-radius: 28px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 24px 55px rgba(0, 0, 0, 0.8);
+            margin: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            padding-bottom: 10px;
+        }
+
+        .modal-title {
+            font-size: 1.38rem;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .close-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            font-size: 1.15rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .close-btn:active {
+            transform: scale(0.92);
+        }
+
+        .scroll-list {
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-right: 4px;
+            touch-action: pan-y;
+        }
+
+        /* Pestañas internas (Misiones vs Logros) */
+        .tab-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: rgba(15, 23, 42, 0.75);
+            padding: 4px;
+            border-radius: 14px;
+        }
+
+        .tab-btn {
+            padding: 9px 6px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: #94a3b8;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .tab-btn.active {
+            background: #38bdf8;
+            color: #090a16;
+        }
+
+        /* Tarjetas de Personajes en Hangar */
+        .char-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(255, 255, 255, 0.06);
+            border: 2px solid rgba(255, 255, 255, 0.12);
+            border-radius: 20px;
+            padding: 10px 12px;
+            gap: 10px;
+            text-align: left;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .char-card.equipped {
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.14);
+        }
+
+        .char-preview-canvas {
+            width: 62px;
+            height: 62px;
+            border-radius: 16px;
+            background: radial-gradient(circle, #1e293b 0%, #090a16 100%);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            flex-shrink: 0;
+        }
+
+        .char-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .char-name {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .rarity-tag {
+            font-size: 0.65rem;
+            padding: 1px 6px;
+            border-radius: 6px;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        .char-perk {
+            font-size: 0.78rem;
+            color: #bae6fd;
+            margin-top: 2px;
+            font-weight: 600;
+        }
+
+        .char-action-btn {
+            min-width: 86px;
+            height: 44px;
+            padding: 0 10px;
+            border-radius: 14px;
+            border: none;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .btn-buy {
+            background: linear-gradient(135deg, #fde047, #f59e0b);
+            color: #090a16;
+            box-shadow: 0 4px 0 #b45309;
+        }
+
+        .btn-buy:disabled {
+            background: #334155;
+            color: #94a3b8;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .btn-equip {
+            background: #38bdf8;
+            color: #090a16;
+            box-shadow: 0 4px 0 #0284c7;
+        }
+
+        .btn-equipped {
+            background: rgba(34, 197, 94, 0.2);
+            border: 1.5px solid #22c55e;
+            color: #4ade80;
+            cursor: default;
+        }
+
+        /* Tarjetas del Taller (Upgrades) */
+        .upgrade-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1.5px solid rgba(255, 255, 255, 0.14);
+            border-radius: 20px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            text-align: left;
+        }
+
+        .upgrade-icon-box {
+            width: 50px;
+            height: 50px;
+            border-radius: 15px;
+            background: rgba(56, 189, 248, 0.16);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.55rem;
+            flex-shrink: 0;
+        }
+
+        .level-pips {
+            display: flex;
+            gap: 4px;
+            margin-top: 6px;
+        }
+
+        .pip {
+            width: 18px;
+            height: 6px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .pip.filled {
+            background: #38bdf8;
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.7);
+        }
+
+        /* Cápsula de Suministros y Misiones / Logros */
+        .chest-box {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(236, 72, 153, 0.24));
+            border: 1.5px solid rgba(253, 224, 71, 0.55);
+            border-radius: 20px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            text-align: left;
+            transition: transform 0.2s;
+        }
+
+        .chest-box.opening {
+            animation: chestShake 0.45s ease-in-out;
+        }
+
+        @keyframes chestShake {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.04) rotate(-2deg); }
+            50% { transform: scale(1.06) rotate(2deg); }
+            75% { transform: scale(1.04) rotate(-1deg); }
+        }
+
+        .mission-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
+            padding: 11px 12px;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .mission-card.unlocked-ach {
+            border-color: rgba(253, 224, 71, 0.45);
+            background: rgba(253, 224, 71, 0.08);
+        }
+
+        .mission-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mission-desc {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        .mission-bar-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .mission-track {
+            flex: 1;
+            height: 9px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .mission-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #4ade80);
+            border-radius: 99px;
+        }
+
+        /* Controles de Opciones */
+        .option-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 11px 14px;
+            border-radius: 16px;
+            font-size: 0.98rem;
+            font-weight: 600;
+        }
+
+        .toggle-switch {
+            width: 58px;
+            height: 32px;
+            background: #334155;
+            border-radius: 99px;
+            position: relative;
+            cursor: pointer;
+            border: none;
+            transition: background 0.2s;
+        }
+
+        .toggle-switch.on {
+            background: #22c55e;
+        }
+
+        .toggle-knob {
+            width: 24px;
+            height: 24px;
+            background: #ffffff;
+            border-radius: 50%;
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            transition: transform 0.2s;
+        }
+
+        .toggle-switch.on .toggle-knob {
+            transform: translateX(26px);
+        }
+
+        .segmented-group {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            background: rgba(15, 23, 42, 0.7);
+            padding: 4px;
+            border-radius: 14px;
+            width: 100%;
+        }
+
+        .seg-btn {
+            padding: 9px 4px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: #94a3b8;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.86rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .seg-btn.active {
+            background: #38bdf8;
+            color: #090a16;
+        }
+
+        /* Pantalla Game Over + Segunda Oportunidad */
+        .gameover-wrapper {
+            width: 100%;
+            max-width: 360px;
+            margin: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .gameover-card {
+            background: linear-gradient(180deg, rgba(30, 27, 75, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.16);
+            border-radius: 28px;
+            padding: 18px;
+            width: 100%;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.75);
+        }
+
+        .gameover-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #fb7185;
+            margin-bottom: 6px;
+        }
+
+        .new-record-tag {
+            display: inline-block;
+            background: #fde047;
+            color: #090a16;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 9px;
+            margin-bottom: 14px;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 15px;
+            padding: 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .stat-box-label {
+            font-size: 0.78rem;
+            color: #94a3b8;
+        }
+
+        .stat-box-val {
+            font-size: 1.38rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .revive-btn {
+            width: 100%;
+            min-height: 54px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            border: none;
+            box-shadow: 0 5px 0 #1d4ed8, 0 10px 20px rgba(56, 189, 248, 0.35);
+            color: #090a16;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .revive-btn:disabled {
+            background: #334155;
+            color: #94a3b8;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .go-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .secondary-wide-btn {
+            width: 100%;
+            min-height: 52px;
+            border-radius: 20px;
+            background: rgba(30, 41, 59, 0.92);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            color: #f8fafc;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .secondary-wide-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* Toast de Logro Desbloqueado */
+        .achievement-toast {
+            position: absolute;
+            top: calc(var(--safe-top) + 64px);
+            left: 50%;
+            transform: translate(-50%, -20px);
+            background: linear-gradient(135deg, #1e1b4b, #312e81);
+            border: 2px solid #fde047;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+            border-radius: 18px;
+            padding: 9px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 40;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            width: 88%;
+            max-width: 340px;
+        }
+
+        .achievement-toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        /* =====================================================================
+           ADAPTACIÓN A PANTALLAS HORIZONTALES (LANDSCAPE / ESCRITORIO)
+           ===================================================================== */
+        @media (orientation: landscape) {
+            .overlay-screen.transparent-bg {
+                background: radial-gradient(circle at 28% 50%, rgba(15, 23, 42, 0.12) 0%, rgba(6, 7, 17, 0.84) 100%);
+            }
+
+            .menu-body {
+                flex-direction: row;
+                justify-content: space-around;
+                align-items: center;
+                max-width: 960px;
+                margin: 0 auto;
+                gap: 24px;
+            }
+
+            .title-block {
+                flex: 1;
+                height: 100%;
+                justify-content: space-between;
+                padding: 4px 0 12px;
+            }
+
+            .game-title {
+                font-size: clamp(2.1rem, 6.5dvh, 3.3rem);
+            }
+
+            .game-title br {
+                display: none;
+            }
+
+            .char-showcase-card {
+                margin-top: auto;
+            }
+
+            .menu-actions {
+                flex: 1;
+                max-width: 360px;
+                justify-content: center;
+            }
+
+            .modal-card {
+                max-width: 680px;
+                max-height: 88dvh;
+            }
+
+            #characterList,
+            #upgradesList {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .gameover-wrapper {
+                max-width: 720px;
+                flex-direction: row;
+                align-items: stretch;
+                gap: 18px;
+            }
+
+            .gameover-card {
+                flex: 1.15;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+
+            .go-buttons {
+                flex: 0.85;
+                justify-content: center;
+            }
+
+            .level-banner {
+                top: 16%;
+            }
+        }
+
+        /* Ajustes extra para móviles muy bajos en modo horizontal */
+        @media (orientation: landscape) and (max-height: 440px) {
+            .current-score {
+                font-size: 1.9rem;
+            }
+            .primary-btn {
+                min-height: 50px;
+                font-size: 1.25rem;
+            }
+            .nav-card-btn {
+                min-height: 54px;
+                padding: 6px 4px;
+            }
+            .nav-card-icon {
+                font-size: 1.15rem;
+            }
+            .char-showcase-card {
+                padding: 5px 12px;
+            }
+            .gameover-title {
+                font-size: 1.5rem;
+            }
+            .stat-box {
+                padding: 6px;
+            }
+            .stat-box-val {
+                font-size: 1.15rem;
+            }
+            .revive-btn, .secondary-wide-btn {
+                min-height: 44px;
+                font-size: 0.98rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- TOAST FLOTANTE DE LOGRO DESBLOQUEADO -->
+    <div class="achievement-toast" id="achToast">
+        <span style="font-size:1.7rem;">🏅</span>
+        <div style="text-align:left; flex:1;">
+            <div style="font-size:0.72rem; color:#fde047; font-weight:700; text-transform:uppercase;">¡Logro Desbloqueado!</div>
+            <div style="font-size:0.95rem; font-weight:700; color:#ffffff;" id="achToastTitle">Primer Despegue</div>
+        </div>
+        <div style="font-size:0.9rem; font-weight:700; color:#fde047;" id="achToastReward">+50 ⭐</div>
+    </div>
+
+    <!-- HUD EN PARTIDA -->
+    <div class="ui-layer" id="hudLayer">
+        <div class="top-bar">
+            <div class="hud-left" id="hudLeftBox" style="opacity: 0;">
+                <div class="score-row">
+                    <div class="current-score" id="scoreDisplay">0</div>
+                    <div class="sector-pill" id="hudSectorBadge">NIVEL 1</div>
+                </div>
+                <div class="level-progress-track">
+                    <div class="level-progress-fill" id="levelProgressFill"></div>
+                </div>
+
+                <!-- Medidor de Combo y Fiebre -->
+                <div class="combo-box" id="comboBox">
+                    <div class="combo-label-row">
+                        <span class="combo-mult" id="comboMultText">x2 COMBO</span>
+                        <span class="fever-tag hidden" id="feverTag">🔥 FIEBRE x2</span>
+                    </div>
+                    <div class="combo-track">
+                        <div class="combo-fill" id="comboFill"></div>
+                    </div>
+                </div>
+
+                <div class="active-powerups" id="activePowerupsContainer"></div>
+            </div>
+
+            <div class="hud-right" id="hudRightBox" style="opacity: 0;">
+                <div class="coin-pill">
+                    <span>⭐</span>
+                    <span id="hudCoinsDisplay">0</span>
+                </div>
+                <button class="icon-btn" id="pauseBtn" aria-label="Pausar juego">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                        <rect x="6" y="4" width="4" height="16" rx="1.5"></rect>
+                        <rect x="14" y="4" width="4" height="16" rx="1.5"></rect>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TUTORIAL TÁCTIL INICIAL -->
+    <div class="tutorial-hint hidden" id="tutorialHint">
+        <div class="tutorial-hand">👆</div>
+        <div class="tutorial-text">MANTÉN PULSADO O ESPACIO PARA SUBIR</div>
+    </div>
+
+    <!-- BANNER DE CAMBIO DE NIVEL / EVENTO -->
+    <div class="level-banner" id="levelBanner">
+        <div class="level-banner-sub" id="bannerSub">SECTOR ALCANZADO</div>
+        <div class="level-banner-title" id="bannerTitle">NIVEL 2: CINTURÓN</div>
+    </div>
+
+    <!-- PANTALLA DE INICIO -->
+    <div class="overlay-screen transparent-bg" id="startScreen">
+        <div class="menu-header">
+            <div class="header-pills">
+                <div class="best-pill">
+                    <span>🏆</span>
+                    <span id="menuBestDisplay">0</span>
+                </div>
+                <div class="coin-pill">
+                    <span>⭐</span>
+                    <span id="menuCoinsDisplay">0</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button class="icon-btn" id="fullscreenBtn" aria-label="Pantalla completa" title="Pantalla completa">
+                    <svg id="fsEnterIcon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 3 21 3 21 9"></polyline>
+                        <polyline points="9 21 3 21 3 15"></polyline>
+                        <line x1="21" y1="3" x2="14" y2="10"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                    <svg id="fsExitIcon" class="hidden" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="4 14 10 14 10 20"></polyline>
+                        <polyline points="20 10 14 10 14 4"></polyline>
+                        <line x1="14" y1="10" x2="21" y2="3"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                </button>
+
+                <button class="icon-btn" id="openOptionsBtn" aria-label="Ajustes" title="Ajustes">
+                    <span style="font-size:1.3rem;">⚙️</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="menu-body">
+            <div class="title-block">
+                <div>
+                    <h1 class="game-title">ASTRO<br>GATO</h1>
+                    <div class="game-subtitle">ODISEA GALÁCTICA</div>
+                </div>
+                <div class="char-showcase-card">
+                    <div class="char-showcase-name" id="selectedCharName">Michi Cadete</div>
+                    <div class="char-showcase-perk" id="selectedCharPerk">Equilibrio orbital estándar</div>
+                </div>
+            </div>
+
+            <div class="menu-actions">
+                <button class="primary-btn" id="startBtn">
+                    <span>🚀</span> JUGAR
+                </button>
+
+                <div class="bottom-nav-bar">
+                    <button class="nav-card-btn" id="openHangarBtn">
+                        <span class="nav-card-icon">🐱</span>
+                        <span>HANGAR</span>
+                    </button>
+                    <button class="nav-card-btn" id="openWorkshopBtn">
+                        <span class="nav-card-icon">🔧</span>
+                        <span>TALLER</span>
+                    </button>
+                    <button class="nav-card-btn" id="openMissionsBtn">
+                        <span class="badge-dot hidden" id="missionBadge">!</span>
+                        <span class="nav-card-icon">🏆</span>
+                        <span>MISIONES</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL HANGAR DE PERSONAJES -->
+    <div class="overlay-screen hidden" id="hangarScreen">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">🐱 Hangar Felino</div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="coin-pill" style="padding: 4px 10px; font-size:0.9rem;">
+                        <span>⭐</span>
+                        <span id="hangarCoinsDisplay">0</span>
+                    </div>
+                    <button class="close-btn" id="closeHangarBtn">✕</button>
+                </div>
+            </div>
+            <div class="scroll-list" id="characterList"></div>
+        </div>
+    </div>
+
+    <!-- MODAL TALLER DE MEJORAS PERMANENTES -->
+    <div class="overlay-screen hidden" id="workshopScreen">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">🔧 Taller Orbital</div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <div class="coin-pill" style="padding: 4px 10px; font-size:0.9rem;">
+                        <span>⭐</span>
+                        <span id="workshopCoinsDisplay">0</span>
+                    </div>
+                    <button class="close-btn" id="closeWorkshopBtn">✕</button>
+                </div>
+            </div>
+            <div class="scroll-list" id="upgradesList"></div>
+        </div>
+    </div>
+
+    <!-- MODAL MISIONES, LOGROS Y CÁPSULA -->
+    <div class="overlay-screen hidden" id="missionsScreen">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">🎁 Recompensas</div>
+                <button class="close-btn" id="closeMissionsBtn">✕</button>
+            </div>
+
+            <!-- Cápsula de Suministros -->
+            <div class="chest-box" id="chestBox">
+                <div>
+                    <div style="font-weight:700; font-size:1.02rem; color:#fde047;">🎁 Cápsula Estelar</div>
+                    <div style="font-size:0.8rem; color:#e2e8f0;" id="chestStatusText">¡Lista para abrir!</div>
+                </div>
+                <button class="char-action-btn btn-buy" id="claimChestBtn" style="min-width:96px;">
+                    ABRIR 🎁
+                </button>
+            </div>
+
+            <!-- Selector de Pestañas: Misiones vs Logros -->
+            <div class="tab-bar">
+                <button class="tab-btn active" id="tabMissionsBtn">🎯 Misiones</button>
+                <button class="tab-btn" id="tabAchievementsBtn">🏅 Logros</button>
+            </div>
+
+            <div class="scroll-list" id="missionsList"></div>
+        </div>
+    </div>
+
+    <!-- MODAL DE OPCIONES / AJUSTES -->
+    <div class="overlay-screen hidden" id="optionsScreen">
+        <div class="modal-card" style="max-width: 440px;">
+            <div class="modal-header">
+                <div class="modal-title">⚙️ Ajustes</div>
+                <button class="close-btn" id="closeOptionsBtn">✕</button>
+            </div>
+
+            <div class="option-row">
+                <span>🔊 Efectos de Sonido</span>
+                <button class="toggle-switch on" id="optSfxToggle"><div class="toggle-knob"></div></button>
+            </div>
+
+            <div class="option-row">
+                <span>🎵 Música Espacial</span>
+                <button class="toggle-switch on" id="optMusicToggle"><div class="toggle-knob"></div></button>
+            </div>
+
+            <div class="option-row">
+                <span>📳 Vibración Háptica</span>
+                <button class="toggle-switch on" id="optVibeToggle"><div class="toggle-knob"></div></button>
+            </div>
+
+            <div class="option-row" style="flex-direction:column; align-items:flex-start; gap:10px;">
+                <span>🚀 Sensibilidad del Propulsor</span>
+                <div class="segmented-group" id="sensitivityGroup">
+                    <button class="seg-btn" data-sens="soft">Suave</button>
+                    <button class="seg-btn active" data-sens="normal">Normal</button>
+                    <button class="seg-btn" data-sens="agile">Ágil</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE PAUSA -->
+    <div class="overlay-screen hidden" id="pauseScreen">
+        <div class="modal-card" style="max-width: 340px;">
+            <div class="modal-header" style="justify-content:center;">
+                <div class="modal-title">⏸️ JUEGO EN PAUSA</div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:12px; margin-top:6px;">
+                <button class="primary-btn" id="resumeBtn" style="min-height:54px; font-size:1.25rem;">
+                    ▶️ CONTINUAR
+                </button>
+                <button class="secondary-wide-btn" id="pauseOptionsBtn">
+                    ⚙️ AJUSTES
+                </button>
+                <button class="secondary-wide-btn" id="pauseRestartBtn">
+                    🔄 REINICIAR
+                </button>
+                <button class="secondary-wide-btn" id="pauseMenuBtn" style="color:#fb7185;">
+                    🏠 MENÚ PRINCIPAL
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE GAME OVER -->
+    <div class="overlay-screen hidden" id="gameOverScreen">
+        <div class="gameover-wrapper">
+            <div class="gameover-card">
+                <h2 class="gameover-title">¡MISIÓN FALLIDA!</h2>
+                <div id="newRecordBadge" class="new-record-tag hidden">¡NUEVO RÉCORD GALÁCTICO! 🏆</div>
+
+                <div class="stat-grid">
+                    <div class="stat-box">
+                        <span class="stat-box-label">Puntuación</span>
+                        <span class="stat-box-val" id="finalScoreDisplay">0</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-box-label">🏆 Récord</span>
+                        <span class="stat-box-val" style="color:#fde047;" id="finalBestDisplay">0</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-box-label">Sector Alcanzado</span>
+                        <span class="stat-box-val" style="color:#38bdf8;" id="finalLevelDisplay">Nivel 1</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-box-label">Estrellas Ronda</span>
+                        <span class="stat-box-val" style="color:#fde047;" id="finalRunCoinsDisplay">+0 ⭐</span>
+                    </div>
+                </div>
+
+                <div style="font-size:0.92rem; color:#cbd5e1;">
+                    Banco Total: <strong style="color:#fde047;" id="finalTotalCoinsDisplay">0 ⭐</strong>
+                </div>
+            </div>
+
+            <div class="go-buttons">
+                <button class="revive-btn" id="reviveBtn">
+                    <span>⚡</span> CONTINUAR (<span id="reviveCostText">40</span> ⭐)
+                </button>
+                <button class="primary-btn" id="retryBtn">
+                    <span>🔄</span> NUEVA PARTIDA
+                </button>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                    <button class="secondary-wide-btn" id="goHangarBtn">
+                        <span>🐱</span> HANGAR
+                    </button>
+                    <button class="secondary-wide-btn" id="goHomeBtn">
+                        <span>🏠</span> INICIO
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * ASTROGATO: ODISEA GALÁCTICA - MISIONES Y LOGROS ESCALADOS (x2 / MÁXIMO)
+ * ============================================================================
+ */
+
+// --- 1. CATÁLOGO DE 6 PERSONAJES CON HABILIDADES PASIVAS REALES ---
+const CHARACTERS = [
+    {
+        id: 'cadet',
+        name: 'Michi Cadete',
+        rarity: 'Común',
+        rarityColor: '#94a3b8',
+        perk: '+10% puntos por esquivar obstáculos',
+        passive: { dodgeBonus: 1.10 },
+        price: 0,
+        suitColor: '#f8fafc',
+        suitStroke: '#334155',
+        furColor: '#fb923c',
+        visorTint: 'rgba(56, 189, 248, 0.2)',
+        visorBorder: '#bae6fd',
+        trailColors: ['#fde047', '#fb923c', '#38bdf8'],
+        accessory: 'none'
+    },
+    {
+        id: 'cosmic_orange',
+        name: 'Comandante Solar',
+        rarity: 'Raro',
+        rarityColor: '#38bdf8',
+        perk: 'Empieza cada vuelo con Escudo activo',
+        passive: { startShield: true },
+        price: 150,
+        suitColor: '#f97316',
+        suitStroke: '#7c2d12',
+        furColor: '#fef08a',
+        visorTint: 'rgba(253, 224, 71, 0.25)',
+        visorBorder: '#fde047',
+        trailColors: ['#fde047', '#f97316', '#ef4444'],
+        accessory: 'antenna'
+    },
+    {
+        id: 'cyber_neon',
+        name: 'Cyber-Cat Neón',
+        rarity: 'Raro',
+        rarityColor: '#38bdf8',
+        perk: '+25% alcance de Imán y duración de combo',
+        passive: { magnetRangeMult: 1.25, comboDecayMult: 0.8 },
+        price: 300,
+        suitColor: '#0f172a',
+        suitStroke: '#22d3ee',
+        furColor: '#e2e8f0',
+        visorTint: 'rgba(34, 211, 238, 0.35)',
+        visorBorder: '#22d3ee',
+        trailColors: ['#22d3ee', '#818cf8', '#f472b6'],
+        accessory: 'cyber_ears'
+    },
+    {
+        id: 'space_pirate',
+        name: 'Corsario Estelar',
+        rarity: 'Épico',
+        rarityColor: '#c084fc',
+        perk: '+35% puntos por Roce Cercano (Near-Miss)',
+        passive: { nearMissMult: 1.35 },
+        price: 480,
+        suitColor: '#312e81',
+        suitStroke: '#a855f7',
+        furColor: '#94a3b8',
+        visorTint: 'rgba(168, 85, 247, 0.25)',
+        visorBorder: '#d8b4fe',
+        trailColors: ['#c084fc', '#e879f9', '#38bdf8'],
+        accessory: 'eyepatch'
+    },
+    {
+        id: 'galactic_king',
+        name: 'Rey Galáctico',
+        rarity: 'Legendario',
+        rarityColor: '#fde047',
+        perk: '+20% probabilidad de Estrellas Rubí (+5)',
+        passive: { rubyChanceBonus: 0.20 },
+        price: 750,
+        suitColor: '#facc15',
+        suitStroke: '#854d0e',
+        furColor: '#fffbeb',
+        visorTint: 'rgba(254, 240, 138, 0.3)',
+        visorBorder: '#fef08a',
+        trailColors: ['#fde047', '#ffffff', '#f59e0b'],
+        accessory: 'crown'
+    },
+    {
+        id: 'quantum_neko',
+        name: 'Astro-Neko Cuántico',
+        rarity: 'Mítico',
+        rarityColor: '#f472b6',
+        perk: 'Gravedad suave (-12%) y +25% duración Turbo',
+        passive: { gravityMult: 0.88, turboMult: 1.25 },
+        price: 1100,
+        suitColor: '#1e1b4b',
+        suitStroke: '#f472b6',
+        furColor: '#f5d0fe',
+        visorTint: 'rgba(244, 114, 182, 0.35)',
+        visorBorder: '#f472b6',
+        trailColors: ['#f472b6', '#22d3ee', '#fde047'],
+        accessory: 'quantum_halo'
+    }
+];
+
+// --- 2. MEJORAS PERMANENTES DEL TALLER (NV. 1 A NV. 5) ---
+const UPGRADE_DEFS = [
+    {
+        id: 'shield',
+        name: 'Escudo Reforzado',
+        icon: '🛡️',
+        maxLevel: 5,
+        baseCost: 80,
+        costStep: 70,
+        getDesc: (lvl) => `Escudo +${(lvl - 1) * 20}% puntuación al absorber choque`
+    },
+    {
+        id: 'magnet',
+        name: 'Núcleo Magnético',
+        icon: '🧲',
+        maxLevel: 5,
+        baseCost: 90,
+        costStep: 75,
+        getDesc: (lvl) => `Duración: ${(8 + (lvl - 1) * 2).toFixed(0)}s • Radio +${(lvl - 1) * 15}%`
+    },
+    {
+        id: 'turbo',
+        name: 'Reactor Hiperdrive',
+        icon: '⚡',
+        maxLevel: 5,
+        baseCost: 100,
+        costStep: 85,
+        getDesc: (lvl) => `Duración del Súper Turbo: ${(5.5 + (lvl - 1) * 1.1).toFixed(1)}s`
+    },
+    {
+        id: 'laser',
+        name: 'Cañón Fotónico',
+        icon: '🔫',
+        maxLevel: 5,
+        baseCost: 105,
+        costStep: 85,
+        getDesc: (lvl) => `Duración del Láser: ${(6.0 + (lvl - 1) * 1.3).toFixed(1)}s al propulsar`
+    },
+    {
+        id: 'ruby',
+        name: 'Radar de Estrellas Rubí',
+        icon: '💎',
+        maxLevel: 5,
+        baseCost: 110,
+        costStep: 90,
+        getDesc: (lvl) => `${8 + (lvl - 1) * 7}% de estrellas valen +5 ⭐`
+    }
+];
+
+// --- 3. SECTORES ESPACIALES Y PELIGROS ---
+const SECTORS = [
+    {
+        level: 1,
+        name: 'Órbita Terrestre',
+        minScore: 0,
+        bgTop: [15, 23, 66],
+        bgBottom: [9, 10, 22],
+        nebulaA: 'rgba(56, 189, 248, 0.18)',
+        nebulaB: 'rgba(99, 102, 241, 0.15)',
+        planetColor: '#38bdf8',
+        planetRing: true,
+        obstacleTypes: ['meteor']
+    },
+    {
+        level: 2,
+        name: 'Cinturón de Asteroides',
+        minScore: 300,
+        bgTop: [48, 22, 58],
+        bgBottom: [12, 9, 24],
+        nebulaA: 'rgba(249, 115, 22, 0.18)',
+        nebulaB: 'rgba(168, 85, 247, 0.16)',
+        planetColor: '#fb923c',
+        planetRing: false,
+        obstacleTypes: ['meteor', 'fire_meteor', 'sine_comet']
+    },
+    {
+        level: 3,
+        name: 'Nebulosa Criogénica',
+        minScore: 750,
+        bgTop: [12, 54, 76],
+        bgBottom: [6, 14, 28],
+        nebulaA: 'rgba(34, 211, 238, 0.2)',
+        nebulaB: 'rgba(45, 212, 191, 0.16)',
+        planetColor: '#22d3ee',
+        planetRing: true,
+        obstacleTypes: ['ice_crystal', 'satellite', 'sine_comet']
+    },
+    {
+        level: 4,
+        name: 'Horizonte de Sucesos',
+        minScore: 1350,
+        bgTop: [72, 16, 44],
+        bgBottom: [10, 5, 16],
+        nebulaA: 'rgba(244, 63, 94, 0.22)',
+        nebulaB: 'rgba(234, 179, 8, 0.16)',
+        planetColor: '#f43f5e',
+        planetRing: true,
+        obstacleTypes: ['fire_meteor', 'satellite', 'sine_comet', 'ice_crystal']
+    }
+];
+
+// --- 4. DEFINICIÓN DE LOGROS (CON DUPLICACIÓN DE OBJETIVOS Y TOPE DE DESBLOQUEOS) ---
+function getMaxFleetCount() {
+    return CHARACTERS.length;
+}
+
+function getAchievementTarget(achId, save) {
+    const stage = (save.achievementStages && save.achievementStages[achId]) || 0;
+    const baseTargets = {
+        ach_first: 1,
+        ach_coins500: 500,
+        ach_nearmiss10: 10,
+        ach_fever: 1,
+        ach_sector4: 4,
+        ach_fleet: Math.min(3, getMaxFleetCount())
+    };
+    const base = baseTargets[achId] || 1;
+    if (achId === 'ach_fleet') {
+        return Math.min(getMaxFleetCount(), base * Math.pow(2, stage));
+    }
+    return base * Math.pow(2, stage);
+}
+
+function getAchievementProgress(achId, save) {
+    switch (achId) {
+        case 'ach_first': return save.stats.gamesPlayed;
+        case 'ach_coins500': return save.stats.totalCoinsEarned;
+        case 'ach_nearmiss10': return save.stats.bestRunNearMiss;
+        case 'ach_fever': return save.stats.feversTriggered;
+        case 'ach_sector4': return save.stats.maxSector;
+        case 'ach_fleet': return save.unlockedChars.length;
+        default: return 0;
+    }
+}
+
+function buildAchievementView(achId, save) {
+    const target = getAchievementTarget(achId, save);
+    const progress = getAchievementProgress(achId, save);
+    const stage = (save.achievementStages && save.achievementStages[achId]) || 0;
+    const baseRewards = {
+        ach_first: 50,
+        ach_coins500: 120,
+        ach_nearmiss10: 150,
+        ach_fever: 100,
+        ach_sector4: 200,
+        ach_fleet: 180
+    };
+    const reward = Math.round((baseRewards[achId] || 100) * Math.pow(1.6, stage));
+
+    if (achId === 'ach_first') {
+        return {
+            title: stage === 0 ? 'Primer Despegue' : `Vuelo Continuo (Etapa ${stage + 1})`,
+            desc: stage === 0 ? 'Completa tu primer vuelo espacial' : `Completa ${target} vuelos espaciales en total`,
+            target,
+            progress,
+            reward,
+            capped: false
+        };
+    }
+    if (achId === 'ach_coins500') {
+        return {
+            title: stage === 0 ? 'Cazador de Estrellas' : `Magnate Estelar (Etapa ${stage + 1})`,
+            desc: `Acumula ${target} estrellas en total`,
+            target,
+            progress,
+            reward,
+            capped: false
+        };
+    }
+    if (achId === 'ach_nearmiss10') {
+        return {
+            title: stage === 0 ? 'Piloto Temerario' : `As del Roce (Etapa ${stage + 1})`,
+            desc: `Haz ${target} roces cercanos en una misma partida`,
+            target,
+            progress,
+            reward,
+            capped: false
+        };
+    }
+    if (achId === 'ach_fever') {
+        return {
+            title: stage === 0 ? '¡Fiebre Estelar!' : `Supernova de Fiebre (Etapa ${stage + 1})`,
+            desc: stage === 0 ? 'Activa el modo Fiebre Estelar x5' : `Activa el modo Fiebre Estelar x5 ${target} veces`,
+            target,
+            progress,
+            reward,
+            capped: false
+        };
+    }
+    if (achId === 'ach_sector4') {
+        const nextSector = SECTORS.find(s => s.level === target);
+        return {
+            title: stage === 0 ? 'Explorador del Abismo' : `Conquistador del Sector ${target}`,
+            desc: nextSector ? `Alcanza el Nivel ${target}: ${nextSector.name}` : `Alcanza el Nivel ${target}`,
+            target,
+            progress,
+            reward,
+            capped: false
+        };
+    }
+    if (achId === 'ach_fleet') {
+        const maxFleet = getMaxFleetCount();
+        return {
+            title: target >= maxFleet ? 'Escuadrón Felino Completo' : `Escuadrón Felino (Etapa ${stage + 1})`,
+            desc: `Desbloquea ${target} de ${maxFleet} gatos astronautas (máx. ${maxFleet})`,
+            target,
+            progress,
+            reward,
+            capped: target >= maxFleet
+        };
+    }
+    return { title: achId, desc: '', target, progress, reward, capped: false };
+}
+
+const ACHIEVEMENT_IDS = ['ach_first', 'ach_coins500', 'ach_nearmiss10', 'ach_fever', 'ach_sector4', 'ach_fleet'];
+
+// --- 5. PERSISTENCIA Y ESTADO DEL JUGADOR ---
+const defaultSave = {
+    coins: 60,
+    bestScore: 0,
+    unlockedChars: ['cadet'],
+    equippedChar: 'cadet',
+    upgrades: { shield: 1, magnet: 1, turbo: 1, laser: 1, ruby: 1 },
+    settings: { sfx: true, music: true, vibe: true, sensitivity: 'normal' },
+    lastChestTime: 0,
+    tutorialSeen: false,
+    stats: {
+        gamesPlayed: 0,
+        totalCoinsEarned: 60,
+        bestRunNearMiss: 0,
+        feversTriggered: 0,
+        maxSector: 1
+    },
+    unlockedAchievements: [],
+    achievementStages: {
+        ach_first: 0,
+        ach_coins500: 0,
+        ach_nearmiss10: 0,
+        ach_fever: 0,
+        ach_sector4: 0,
+        ach_fleet: 0
+    },
+    missions: [
+        { id: 'm_dodge', desc: 'Esquiva 20 obstáculos', type: 'dodge', progress: 0, target: 20, reward: 65 },
+        { id: 'm_coins', desc: 'Recoge 30 estrellas espaciales', type: 'coins', progress: 0, target: 30, reward: 85 },
+        { id: 'm_nearmiss', desc: 'Haz 5 roces cercanos (Near-Miss)', type: 'nearmiss', progress: 0, target: 5, reward: 110 }
+    ]
+};
+
+let saveData = loadSaveData();
+
+function loadSaveData() {
+    try {
+        const raw = localStorage.getItem('astrogato_pro_v3');
+        if (!raw) return JSON.parse(JSON.stringify(defaultSave));
+        const parsed = JSON.parse(raw);
+        const merged = {
+            ...defaultSave,
+            ...parsed,
+            upgrades: { ...defaultSave.upgrades, ...(parsed.upgrades || {}) },
+            settings: { ...defaultSave.settings, ...(parsed.settings || {}) },
+            stats: { ...defaultSave.stats, ...(parsed.stats || {}) },
+            achievementStages: { ...defaultSave.achievementStages, ...(parsed.achievementStages || {}) },
+            unlockedAchievements: parsed.unlockedAchievements || [],
+            missions: parsed.missions && parsed.missions.length === 3 ? parsed.missions : defaultSave.missions
+        };
+        merged.missions.forEach(m => {
+            if (m.type === 'dodge') m.desc = `Esquiva ${m.target} obstáculos`;
+            if (m.type === 'coins') m.desc = `Recoge ${m.target} estrellas espaciales`;
+            if (m.type === 'nearmiss') m.desc = `Haz ${m.target} roces cercanos (Near-Miss)`;
+        });
+        return merged;
+    } catch (e) {
+        return JSON.parse(JSON.stringify(defaultSave));
+    }
+}
+
+function persistSave() {
+    try {
+        localStorage.setItem('astrogato_pro_v3', JSON.stringify(saveData));
+    } catch (e) {}
+}
+
+// --- 6. MOTOR DE AUDIO SINTETIZADO PRO (WEB AUDIO API) ---
+class AudioEngine {
+    constructor() {
+        this.ctx = null;
+        this.lastThrustTime = 0;
+        this.lastPlayerLaserTime = 0;
+        this.musicTimer = null;
+        this.noteIndex = 0;
+        this.melody = [261.63, 311.13, 392.00, 466.16, 523.25, 466.16, 392.00, 311.13];
+        this.pentatonic = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+        this.startMusicLoop();
+    }
+
+    startMusicLoop() {
+        if (this.musicTimer) return;
+        const step = () => {
+            const interval = feverActive ? 220 : 350;
+            if (saveData.settings.music && this.ctx && this.ctx.state === 'running' &&
+                (currentState === GAME_STATE.PLAYING || currentState === GAME_STATE.MENU)) {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                const baseFreq = this.melody[this.noteIndex % this.melody.length];
+                this.noteIndex++;
+
+                osc.type = feverActive ? 'triangle' : 'sine';
+                const mult = currentState === GAME_STATE.PLAYING ? (feverActive ? 1.25 : 1) : 0.5;
+                osc.frequency.setValueAtTime(baseFreq * mult, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(feverActive ? 0.042 : 0.028, now + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.0008, now + (interval / 1000) * 0.92);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + (interval / 1000));
+            }
+            this.musicTimer = setTimeout(step, interval);
+        };
+        step();
+    }
+
+    playThrust() {
+        if (!saveData.settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastThrustTime < 0.085) return;
+        this.lastThrustTime = now;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(300, now + 0.075);
+
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+    }
+
+    playPlayerLaserBeam() {
+        if (!saveData.settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastPlayerLaserTime < 0.11) return;
+        this.lastPlayerLaserTime = now;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.exponentialRampToValueAtTime(1180, now + 0.09);
+
+        gain.gain.setValueAtTime(0.055, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+    }
+
+    playCoin(comboStep = 0, isRuby = false) {
+        if (!saveData.settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        const freq = this.pentatonic[Math.min(comboStep, this.pentatonic.length - 1)];
+        osc.type = isRuby ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.setValueAtTime(freq * 1.25, now + 0.05);
+
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.21);
+    }
+
+    playLaserCharge() {
+        if (!saveData.settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(660, now + 0.25);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.27);
+    }
+
+    playLaserFire() {
+        if (!saveData.settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+    }
+
+    playNearMiss() {
+        if (!saveData.settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(480, now);
+        osc.frequency.exponentialRampToValueAtTime(960, now + 0.13);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+    }
+
+    playFanfare() {
+        if (!saveData.settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + idx * 0.06);
+            gain.gain.setValueAtTime(0.11, now + idx * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.22);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.06);
+            osc.stop(now + idx * 0.06 + 0.23);
+        });
+    }
+
+    playShieldBreak() {
+        if (!saveData.settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(640, now);
+        osc.frequency.exponentialRampToValueAtTime(100, now + 0.26);
+        gain.gain.setValueAtTime(0.17, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+    }
+
+    playCrash() {
+        if (!saveData.settings.sfx || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.46);
+    }
+}
+
+const audio = new AudioEngine();
+
+function vibrateDevice(pattern) {
+    if (saveData.settings.vibe && navigator.vibrate) {
+        navigator.vibrate(pattern);
+    }
+}
+
+// --- 7. VARIABLES DE ESTADO, CÁMARA Y OFFSCREEN CANVAS ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const wrapper = document.getElementById('game-wrapper');
+
+// Offscreen canvas para nebulosas prerrenderizadas
+const nebulaCanvas = document.createElement('canvas');
+const nebulaCtx = nebulaCanvas.getContext('2d');
+let lastRenderedNebulaSector = -1;
+
+const GAME_STATE = {
+    MENU: 0,
+    PLAYING: 1,
+    PAUSED: 2,
+    GAMEOVER: 3
+};
+
+let currentState = GAME_STATE.MENU;
+let width = 0;
+let height = 0;
+let dpr = 1;
+let isLandscape = false;
+
+let score = 0;
+let runCoins = 0;
+let runNearMisses = 0;
+let reviveCount = 0;
+let currentSectorIndex = 0;
+let currentBgTop = [...SECTORS[0].bgTop];
+let currentBgBottom = [...SECTORS[0].bgBottom];
+
+// Sistema de Combos y Fiebre Estelar
+let comboCount = 0;
+let comboMultiplier = 1;
+let comboTimer = 0;
+const COMBO_MAX_TIME = 4.2;
+let feverActive = false;
+let feverTimer = 0;
+
+// Cámara y Juiciness
+let isThrusting = false;
+let lastTime = 0;
+let globalTime = 0;
+let screenShake = 0;
+let hitStopTimer = 0;
+let cameraZoom = 1.0;
+
+// Temporizadores de generación y eventos
+let obstacleTimer = 0;
+let coinPatternTimer = 0;
+let powerupTimer = 0;
+let droneTimer = 0;
+let sectorEventTimer = 0;
+let activeEventType = null;
+
+// Power-ups activos en el jugador
+const activePowerups = {
+    shield: false,
+    magnet: 0,
+    turbo: 0,
+    laser: 0
+};
+
+// Entidades
+let stars = [];
+let shootingStars = [];
+let bgPlanet = null;
+let obstacles = [];
+let drones = [];
+let coins = [];
+let powerupItems = [];
+let particles = [];
+let floatingTexts = [];
+let shockwaves = [];
+
+// Factores de escala responsivos para equilibrar jugabilidad vertical y horizontal
+function getPlayfieldSpeedScale() {
+    return Math.max(1.0, Math.min(1.45, width / 460));
+}
+
+function getVerticalPhysicsScale() {
+    return Math.max(0.76, Math.min(1.12, height / 720));
+}
+
+// --- 8. INICIALIZACIÓN Y RENDER OFFSCREEN ---
+function resizeCanvas() {
+    const prevW = width || window.innerWidth;
+    const prevH = height || window.innerHeight;
+
+    const rect = wrapper.getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    isLandscape = width > height;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    nebulaCanvas.width = width;
+    nebulaCanvas.height = height;
+    lastRenderedNebulaSector = -1;
+
+    if (stars.length === 0) {
+        initStars();
+    } else {
+        for (let s of stars) {
+            s.x = (s.x / prevW) * width;
+            s.y = (s.y / prevH) * height;
+        }
+        if (currentState === GAME_STATE.PLAYING || currentState === GAME_STATE.PAUSED) {
+            cat.x = width * (isLandscape ? 0.16 : 0.24);
+            cat.y = (cat.y / prevH) * height;
+        }
+        for (let d of drones) {
+            d.targetX = width - 48;
+            if (d.state === 'charging' || d.state === 'firing') d.x = d.targetX;
+            d.y = (d.y / prevH) * height;
+        }
+    }
+
+    if (!bgPlanet) spawnBgPlanet();
+}
+
+function renderOffscreenNebula(sectorIdx) {
+    if (lastRenderedNebulaSector === sectorIdx) return;
+    lastRenderedNebulaSector = sectorIdx;
+    const sec = SECTORS[sectorIdx];
+    const maxDim = Math.max(width, height);
+
+    nebulaCtx.clearRect(0, 0, width, height);
+
+    const neb1 = nebulaCtx.createRadialGradient(width * 0.22, height * 0.28, 10, width * 0.22, height * 0.28, maxDim * 0.65);
+    neb1.addColorStop(0, sec.nebulaA);
+    neb1.addColorStop(1, 'transparent');
+    nebulaCtx.fillStyle = neb1;
+    nebulaCtx.fillRect(0, 0, width, height);
+
+    const neb2 = nebulaCtx.createRadialGradient(width * 0.82, height * 0.72, 10, width * 0.82, height * 0.72, maxDim * 0.65);
+    neb2.addColorStop(0, sec.nebulaB);
+    neb2.addColorStop(1, 'transparent');
+    nebulaCtx.fillStyle = neb2;
+    nebulaCtx.fillRect(0, 0, width, height);
+}
+
+function initStars() {
+    stars = [];
+    const areaFactor = Math.max(1, (width * height) / (420 * 800));
+    const starCount = Math.min(180, Math.round(85 * areaFactor));
+    for (let i = 0; i < starCount; i++) {
+        const layer = Math.random();
+        stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: 0.7 + layer * 1.8,
+            speed: 22 + layer * 125,
+            alpha: 0.3 + layer * 0.7,
+            phase: Math.random() * Math.PI * 2
+        });
+    }
+}
+
+function spawnBgPlanet() {
+    const sec = SECTORS[currentSectorIndex];
+    const rScale = Math.max(0.85, Math.min(1.4, Math.min(width, height) / 500));
+    bgPlanet = {
+        x: width + 110,
+        y: height * (0.18 + Math.random() * 0.55),
+        r: (36 + Math.random() * 28) * rScale,
+        speed: 14,
+        color: sec.planetColor,
+        hasRing: sec.planetRing,
+        tilt: -0.35
+    };
+}
+
+// --- 9. DIBUJO DEL PERSONAJE (6 SKINS + ACCESORIOS) ---
+function drawCatCharacter(targetCtx, x, y, radius, rotation, charConfig, time, thrusting, shieldActive, turboActive, isFever) {
+    targetCtx.save();
+    targetCtx.translate(x, y);
+
+    // Aura de Turbo o Fiebre Estelar
+    if (turboActive || isFever) {
+        const pulse = 1 + Math.sin(time * 22) * 0.14;
+        const grad = targetCtx.createRadialGradient(0, 0, radius * 0.4, 0, 0, radius * 2.0 * pulse);
+        if (turboActive) {
+            grad.addColorStop(0, 'rgba(253, 224, 71, 0.6)');
+            grad.addColorStop(0.6, 'rgba(249, 115, 22, 0.28)');
+        } else {
+            grad.addColorStop(0, 'rgba(244, 114, 182, 0.45)');
+            grad.addColorStop(0.6, 'rgba(56, 189, 248, 0.22)');
+        }
+        grad.addColorStop(1, 'transparent');
+        targetCtx.fillStyle = grad;
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, radius * 2.0 * pulse, 0, Math.PI * 2);
+        targetCtx.fill();
+    }
+
+    targetCtx.rotate(rotation);
+
+    // 1. Cola animada
+    const tailWag = Math.sin(time * (thrusting ? 18 : 8)) * 0.25;
+    targetCtx.save();
+    targetCtx.translate(-16, 10);
+    targetCtx.rotate(tailWag);
+    targetCtx.strokeStyle = charConfig.furColor;
+    targetCtx.lineWidth = 5.5;
+    targetCtx.lineCap = 'round';
+    targetCtx.beginPath();
+    targetCtx.moveTo(0, 0);
+    targetCtx.quadraticCurveTo(-13, -4, -17, -14);
+    targetCtx.stroke();
+    targetCtx.restore();
+
+    // 2. Mochila Propulsora
+    targetCtx.fillStyle = '#475569';
+    targetCtx.strokeStyle = '#0f172a';
+    targetCtx.lineWidth = 2;
+    roundRect(targetCtx, -23, -10, 12, 24, 5, true, true);
+    targetCtx.fillStyle = charConfig.visorBorder;
+    targetCtx.fillRect(-20, -5, 6, 8);
+
+    // 3. Cuerpo del traje
+    targetCtx.fillStyle = charConfig.suitColor;
+    targetCtx.strokeStyle = charConfig.suitStroke;
+    targetCtx.lineWidth = 2.4;
+    roundRect(targetCtx, -14, -4, 24, 24, 10, true, true);
+
+    targetCtx.fillStyle = charConfig.visorBorder;
+    roundRect(targetCtx, -4, 3, 10, 7, 2, true, false);
+
+    // Patita
+    targetCtx.fillStyle = charConfig.suitColor;
+    targetCtx.beginPath();
+    targetCtx.arc(8, 13, 5.8, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    // 4. Cabeza del Gato
+    targetCtx.fillStyle = charConfig.furColor;
+    targetCtx.beginPath();
+    targetCtx.arc(2, -12, 14.5, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Orejas
+    targetCtx.beginPath();
+    targetCtx.moveTo(-10, -20);
+    targetCtx.lineTo(-12, -31);
+    targetCtx.lineTo(-2, -25);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    targetCtx.beginPath();
+    targetCtx.moveTo(4, -25);
+    targetCtx.lineTo(13, -31);
+    targetCtx.lineTo(14, -20);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    targetCtx.fillStyle = (charConfig.id === 'cyber_neon' || charConfig.id === 'quantum_neko') ? '#22d3ee' : '#fda4af';
+    targetCtx.beginPath();
+    targetCtx.moveTo(-9, -22);
+    targetCtx.lineTo(-10, -28);
+    targetCtx.lineTo(-4, -24);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    // Ojos
+    targetCtx.fillStyle = (charConfig.id === 'cyber_neon' || charConfig.id === 'quantum_neko') ? '#22d3ee' : '#0f172a';
+    targetCtx.beginPath();
+    targetCtx.arc(7, -13, 2.7, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    targetCtx.fillStyle = '#ffffff';
+    targetCtx.beginPath();
+    targetCtx.arc(8, -14, 1.1, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    if (charConfig.accessory === 'eyepatch') {
+        targetCtx.fillStyle = '#090a16';
+        targetCtx.beginPath();
+        targetCtx.arc(7, -13, 4.2, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.strokeStyle = '#090a16';
+        targetCtx.lineWidth = 1.6;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-10, -18);
+        targetCtx.lineTo(14, -10);
+        targetCtx.stroke();
+    }
+
+    targetCtx.fillStyle = '#f43f5e';
+    targetCtx.beginPath();
+    targetCtx.arc(13, -10, 1.8, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // 5. Casco Burbuja
+    const visorGrad = targetCtx.createRadialGradient(-4, -18, 2, 2, -12, 21);
+    visorGrad.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+    visorGrad.addColorStop(0.7, charConfig.visorTint);
+    visorGrad.addColorStop(1, 'rgba(255, 255, 255, 0.35)');
+
+    targetCtx.fillStyle = visorGrad;
+    targetCtx.strokeStyle = charConfig.visorBorder;
+    targetCtx.lineWidth = 2.2;
+    targetCtx.beginPath();
+    targetCtx.arc(2, -13, 20.5, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    // Reflejo cristal
+    targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    targetCtx.lineWidth = 2.2;
+    targetCtx.lineCap = 'round';
+    targetCtx.beginPath();
+    targetCtx.arc(2, -13, 15.5, -Math.PI * 0.75, -Math.PI * 0.45);
+    targetCtx.stroke();
+
+    // Accesorios superiores
+    if (charConfig.accessory === 'crown') {
+        targetCtx.save();
+        targetCtx.translate(2, -37 + Math.sin(time * 5) * 1.5);
+        targetCtx.fillStyle = '#fde047';
+        targetCtx.strokeStyle = '#b45309';
+        targetCtx.lineWidth = 1.5;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-8, 4);
+        targetCtx.lineTo(-9, -5);
+        targetCtx.lineTo(-3, 0);
+        targetCtx.lineTo(0, -7);
+        targetCtx.lineTo(3, 0);
+        targetCtx.lineTo(9, -5);
+        targetCtx.lineTo(8, 4);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.stroke();
+        targetCtx.restore();
+    } else if (charConfig.accessory === 'antenna') {
+        targetCtx.strokeStyle = '#fde047';
+        targetCtx.lineWidth = 2;
+        targetCtx.beginPath();
+        targetCtx.moveTo(2, -33.5);
+        targetCtx.lineTo(2, -41);
+        targetCtx.stroke();
+        targetCtx.fillStyle = '#ef4444';
+        targetCtx.beginPath();
+        targetCtx.arc(2, -42, 3, 0, Math.PI * 2);
+        targetCtx.fill();
+    } else if (charConfig.accessory === 'quantum_halo') {
+        targetCtx.save();
+        targetCtx.translate(2, -37 + Math.sin(time * 6) * 2);
+        targetCtx.strokeStyle = '#f472b6';
+        targetCtx.lineWidth = 2.2;
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 0, 11, 3.5, 0, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
+    }
+
+    targetCtx.fillStyle = '#94a3b8';
+    roundRect(targetCtx, -14, 2, 30, 5, 2.5, true, false);
+    targetCtx.restore();
+
+    // 6. Escudo de Energía Activo
+    if (shieldActive) {
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        const pulseR = radius * 1.55 + Math.sin(time * 10) * 2;
+        targetCtx.strokeStyle = '#38bdf8';
+        targetCtx.lineWidth = 3;
+        targetCtx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, pulseR, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.stroke();
+        targetCtx.restore();
+    }
+}
+
+// --- 10. JUGADOR CON ENVOLTURA VERTICAL Y LÁSER PROPULSOR ---
+const cat = {
+    x: 0,
+    y: 0,
+    vy: 0,
+    radius: 21,
+    rotation: 0,
+
+    getEquippedConfig() {
+        return CHARACTERS.find(c => c.id === saveData.equippedChar) || CHARACTERS[0];
+    },
+
+    getPhysicsParams() {
+        const sens = saveData.settings.sensitivity;
+        const charCfg = this.getEquippedConfig();
+        const gravMult = (charCfg.passive.gravityMult || 1.0) * getVerticalPhysicsScale();
+
+        let base = { gravity: 1250, thrust: -2580, maxFall: 620, maxRise: -540 };
+        if (sens === 'soft') {
+            base = { gravity: 1050, thrust: -2150, maxFall: 520, maxRise: -460 };
+        } else if (sens === 'agile') {
+            base = { gravity: 1450, thrust: -3000, maxFall: 700, maxRise: -620 };
+        }
+        return {
+            gravity: base.gravity * gravMult,
+            thrust: base.thrust * gravMult,
+            maxFall: base.maxFall * Math.sqrt(getVerticalPhysicsScale()),
+            maxRise: base.maxRise * Math.sqrt(getVerticalPhysicsScale())
+        };
+    },
+
+    isFiringLaser() {
+        return currentState === GAME_STATE.PLAYING && activePowerups.laser > 0 && isThrusting;
+    },
+
+    getActiveBeamYPositions() {
+        const positions = [this.y - 10];
+        const wrapZone = this.radius * 2.2;
+        if (this.y < wrapZone) {
+            positions.push(this.y + height + this.radius * 2 - 10);
+        } else if (this.y > height - wrapZone) {
+            positions.push(this.y - (height + this.radius * 2) - 10);
+        }
+        return positions;
+    },
+
+    reset() {
+        this.x = width * (isLandscape ? 0.16 : 0.24);
+        this.y = height * 0.45;
+        this.vy = 0;
+        this.rotation = 0;
+    },
+
+    update(dt) {
+        const charCfg = this.getEquippedConfig();
+
+        if (currentState === GAME_STATE.MENU) {
+            this.x = isLandscape ? Math.max(width * 0.28, (width * 0.5) - 195) : width * 0.5;
+            this.y = (isLandscape ? height * 0.48 : height * 0.33) + Math.sin(globalTime * 3) * 10;
+            this.rotation = Math.sin(globalTime * 2.2) * 0.07;
+            if (Math.random() < 0.35) {
+                spawnJetpackParticle(this.x - 18, this.y + 12, false, charCfg.trailColors);
+            }
+            return;
+        }
+
+        if (currentState !== GAME_STATE.PLAYING) return;
+
+        // Mantener X suave ante cambios de tamaño
+        const targetX = width * (isLandscape ? 0.16 : 0.24);
+        this.x += (targetX - this.x) * 8 * dt;
+
+        const phys = this.getPhysicsParams();
+
+        if (isThrusting) {
+            this.vy += (phys.gravity + phys.thrust) * dt;
+            audio.playThrust();
+            if (activePowerups.laser > 0) {
+                audio.playPlayerLaserBeam();
+            }
+            const palette = feverActive ? ['#f472b6', '#fde047', '#22d3ee', '#4ade80'] : charCfg.trailColors;
+            for (let i = 0; i < 2; i++) {
+                spawnJetpackParticle(this.x - 18, this.y + 12, true, palette);
+            }
+        } else {
+            this.vy += phys.gravity * dt;
+        }
+
+        this.vy = Math.max(phys.maxRise, Math.min(phys.maxFall, this.vy));
+        this.y += this.vy * dt;
+
+        const targetRot = (this.vy / phys.maxFall) * 0.44;
+        this.rotation += (targetRot - this.rotation) * 12 * dt;
+
+        // Envoltura vertical infinita: si sale por arriba aparece por abajo y viceversa
+        if (this.y < -this.radius) {
+            this.y += height + this.radius * 2;
+        } else if (this.y > height + this.radius) {
+            this.y -= height + this.radius * 2;
+        }
+    },
+
+    drawPlayerLaser(originY) {
+        const startX = this.x + 18;
+        const beamH = 12 + Math.sin(globalTime * 55) * 3;
+
+        ctx.save();
+        const grad = ctx.createLinearGradient(startX, originY, width, originY);
+        grad.addColorStop(0, 'rgba(232, 121, 249, 0.85)');
+        grad.addColorStop(0.4, 'rgba(34, 211, 238, 0.65)');
+        grad.addColorStop(1, 'rgba(34, 211, 238, 0.25)');
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(startX, originY - beamH * 1.2, width - startX, beamH * 2.4);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(startX, originY - beamH * 0.35, width - startX, beamH * 0.7);
+
+        ctx.fillStyle = '#f0abfc';
+        ctx.beginPath();
+        ctx.arc(startX, originY, beamH * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(startX, originY, beamH * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    },
+
+    draw() {
+        const charCfg = this.getEquippedConfig();
+        const menuScale = isLandscape && height < 460 ? 1.12 : 1.32;
+        const scale = currentState === GAME_STATE.MENU ? menuScale : 1;
+        const firing = this.isFiringLaser();
+
+        const renderInstance = (posY) => {
+            if (firing) {
+                this.drawPlayerLaser(posY - 10);
+            }
+            ctx.save();
+            ctx.translate(this.x, posY);
+            ctx.scale(scale, scale);
+            drawCatCharacter(
+                ctx, 0, 0, this.radius, this.rotation, charCfg,
+                globalTime, isThrusting, activePowerups.shield, activePowerups.turbo > 0, feverActive
+            );
+            ctx.restore();
+        };
+
+        renderInstance(this.y);
+
+        if (currentState === GAME_STATE.PLAYING || currentState === GAME_STATE.PAUSED) {
+            const wrapZone = this.radius * 2.2;
+            if (this.y < wrapZone) {
+                renderInstance(this.y + height + this.radius * 2);
+            } else if (this.y > height - wrapZone) {
+                renderInstance(this.y - (height + this.radius * 2));
+            }
+        }
+    }
+};
+
+// --- 11. SISTEMA DE COMBOS Y FIEBRE ESTELAR ---
+function registerComboHit() {
+    comboCount++;
+    comboTimer = COMBO_MAX_TIME;
+    const prevMult = comboMultiplier;
+    comboMultiplier = Math.min(5, 1 + Math.floor(comboCount / 4));
+
+    if (comboMultiplier === 5 && !feverActive) {
+        feverActive = true;
+        feverTimer = 7.5;
+        saveData.stats.feversTriggered++;
+        checkAchievements();
+        audio.playFanfare();
+        vibrateDevice([50, 30, 80]);
+        spawnFloatingText(cat.x + 20, cat.y - 45, '🔥 ¡FIEBRE ESTELAR! x2', '#f472b6');
+    } else if (comboMultiplier > prevMult) {
+        spawnFloatingText(cat.x + 15, cat.y - 38, `COMBO x${comboMultiplier}!`, '#fde047');
+    }
+    updateComboUI();
+}
+
+function updateComboState(dt) {
+    const charCfg = cat.getEquippedConfig();
+    const decayMult = charCfg.passive.comboDecayMult || 1.0;
+
+    if (feverActive) {
+        feverTimer -= dt;
+        if (feverTimer <= 0) {
+            feverActive = false;
+            comboCount = 0;
+            comboMultiplier = 1;
+            comboTimer = 0;
+        }
+    } else if (comboCount > 0) {
+        comboTimer -= dt * decayMult;
+        if (comboTimer <= 0) {
+            comboCount = 0;
+            comboMultiplier = 1;
+            comboTimer = 0;
+        }
+    }
+    updateComboUI();
+}
+
+function updateComboUI() {
+    const box = document.getElementById('comboBox');
+    const multText = document.getElementById('comboMultText');
+    const feverTag = document.getElementById('feverTag');
+    const fill = document.getElementById('comboFill');
+
+    if (comboMultiplier <= 1 && !feverActive && comboCount < 2) {
+        box.classList.remove('active');
+        return;
+    }
+
+    box.classList.add('active');
+    multText.textContent = `x${comboMultiplier} COMBO`;
+
+    if (feverActive) {
+        feverTag.classList.remove('hidden');
+        fill.classList.add('fever');
+        fill.style.width = `${Math.max(0, (feverTimer / 7.5) * 100)}%`;
+    } else {
+        feverTag.classList.add('hidden');
+        fill.classList.remove('fever');
+        fill.style.width = `${Math.max(0, (comboTimer / COMBO_MAX_TIME) * 100)}%`;
+    }
+}
+
+// --- 12. OBSTÁCULOS Y DRONES LÁSER ---
+function spawnObstacle(forcedType = null) {
+    const sector = SECTORS[currentSectorIndex];
+    const types = sector.obstacleTypes;
+    const type = forcedType || types[Math.floor(Math.random() * types.length)];
+
+    const speedMult = (1 + currentSectorIndex * 0.2 + Math.min(0.55, score * 0.00035)) * getPlayfieldSpeedScale();
+    const sizeScale = Math.max(0.86, Math.min(1.15, height / 680));
+    let radius = (21 + Math.random() * 19) * sizeScale;
+    let vx = -(215 * speedMult + Math.random() * 50);
+    let vy = (Math.random() - 0.5) * 45;
+
+    if (type === 'fire_meteor') {
+        radius = (17 + Math.random() * 11) * sizeScale;
+        vx *= 1.35;
+    } else if (type === 'satellite') {
+        radius = (24 + Math.random() * 9) * sizeScale;
+        vy = (Math.random() < 0.5 ? 1 : -1) * (65 + Math.random() * 40);
+    } else if (type === 'sine_comet') {
+        radius = (18 + Math.random() * 10) * sizeScale;
+        vx *= 1.15;
+    }
+
+    const padding = radius + 24;
+    let y = padding + Math.random() * Math.max(40, height - padding * 2);
+
+    if (obstacles.length > 0) {
+        const last = obstacles[obstacles.length - 1];
+        if (Math.abs(y - last.y) < radius + last.radius + 48) {
+            y = (y + height * 0.48) % Math.max(40, height - padding * 2) + padding;
+        }
+    }
+
+    const vertices = [];
+    const pts = type === 'ice_crystal' ? 6 : 10;
+    for (let i = 0; i < pts; i++) {
+        const a = (i / pts) * Math.PI * 2;
+        const jag = type === 'ice_crystal'
+            ? (i % 2 === 0 ? 1.15 : 0.65)
+            : (0.82 + Math.random() * 0.28);
+        vertices.push({ x: Math.cos(a) * radius * jag, y: Math.sin(a) * radius * jag });
+    }
+
+    obstacles.push({
+        type,
+        x: width + radius + 35,
+        y,
+        baseY: y,
+        sineAmp: Math.min(65, height * 0.14),
+        sinePhase: Math.random() * Math.PI * 2,
+        vx,
+        vy,
+        radius,
+        rotation: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * (type === 'satellite' ? 4.5 : 3),
+        vertices,
+        passed: false,
+        nearMissed: false
+    });
+}
+
+function spawnLaserDrone() {
+    const targetY = height * (0.2 + Math.random() * 0.6);
+    drones.push({
+        x: width + 40,
+        targetX: width - 48,
+        y: targetY,
+        state: 'entering',
+        timer: 0,
+        laserActive: false
+    });
+}
+
+function updateAndDrawDrones(dt) {
+    if (currentState === GAME_STATE.PLAYING && currentSectorIndex >= 1) {
+        droneTimer += dt;
+        const interval = Math.max(7.5, 13 - currentSectorIndex * 1.5);
+        if (droneTimer >= interval && drones.length === 0) {
+            droneTimer = 0;
+            spawnLaserDrone();
+        }
+    }
+
+    const playerFiring = cat.isFiringLaser();
+    const beamYs = playerFiring ? cat.getActiveBeamYPositions() : [];
+
+    for (let i = drones.length - 1; i >= 0; i--) {
+        const d = drones[i];
+        d.timer += dt;
+
+        if (currentState === GAME_STATE.PLAYING) {
+            if (playerFiring && d.x > cat.x + 15) {
+                const hitByPlayerBeam = beamYs.some(by => Math.abs(d.y - by) < 22);
+                if (hitByPlayerBeam) {
+                    spawnExplosion(d.x, d.y, '#e879f9');
+                    shockwaves.push({ x: d.x, y: d.y, r: 12, maxR: 130, life: 1, color: '#22d3ee' });
+                    screenShake = 9;
+                    audio.playShieldBreak();
+                    vibrateDevice(55);
+                    addScore(120);
+                    spawnFloatingText(d.x - 20, d.y - 20, '¡DRON DESTRUIDO! +120', '#22d3ee');
+                    drones.splice(i, 1);
+                    continue;
+                }
+            }
+
+            if (d.state === 'entering') {
+                d.x += (d.targetX - d.x) * 5 * dt;
+                if (d.timer >= 0.7) {
+                    d.state = 'charging';
+                    d.timer = 0;
+                    audio.playLaserCharge();
+                }
+            } else if (d.state === 'charging') {
+                if (d.timer < 0.55) {
+                    d.y += (cat.y - d.y) * 2.2 * dt;
+                }
+                if (d.timer >= 1.15) {
+                    d.state = 'firing';
+                    d.timer = 0;
+                    d.laserActive = true;
+                    screenShake = 8;
+                    audio.playLaserFire();
+                }
+            } else if (d.state === 'firing') {
+                if (Math.abs(cat.y - d.y) < cat.radius + 7 && cat.x < d.x) {
+                    if (activePowerups.turbo > 0) {
+                        // El turbo atraviesa el láser
+                    } else if (activePowerups.shield) {
+                        activePowerups.shield = false;
+                        d.laserActive = false;
+                        d.state = 'leaving';
+                        d.timer = 0;
+                        shockwaves.push({ x: cat.x, y: cat.y, r: 15, maxR: 150, life: 1, color: '#38bdf8' });
+                        audio.playShieldBreak();
+                        vibrateDevice([70, 30, 70]);
+                        spawnFloatingText(cat.x, cat.y - 30, '¡LÁSER BLOQUEADO!', '#38bdf8');
+                    } else {
+                        triggerGameOver();
+                        return;
+                    }
+                }
+                if (d.timer >= 0.55) {
+                    d.laserActive = false;
+                    d.state = 'leaving';
+                    d.timer = 0;
+                    addScore(60);
+                    spawnFloatingText(cat.x, cat.y - 28, '¡LÁSER ESQUIVADO! +60', '#38bdf8');
+                }
+            } else if (d.state === 'leaving') {
+                d.x += 280 * dt;
+                if (d.x > width + 60) {
+                    drones.splice(i, 1);
+                    continue;
+                }
+            }
+        }
+
+        ctx.save();
+        if (d.state === 'charging') {
+            const blink = Math.sin(globalTime * 35) > 0;
+            ctx.strokeStyle = blink ? 'rgba(244, 63, 94, 0.85)' : 'rgba(253, 224, 71, 0.6)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 8]);
+            ctx.beginPath();
+            ctx.moveTo(0, d.y);
+            ctx.lineTo(d.x - 16, d.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        } else if (d.state === 'firing') {
+            const beamH = 14 + Math.sin(globalTime * 50) * 3;
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+            ctx.fillRect(0, d.y - beamH * 1.4, d.x - 12, beamH * 2.8);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, d.y - beamH * 0.45, d.x - 12, beamH * 0.9);
+        }
+
+        ctx.translate(d.x, d.y + Math.sin(globalTime * 8) * 3);
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 22, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.5)';
+        ctx.beginPath();
+        ctx.arc(0, -5, 11, Math.PI, 0);
+        ctx.fill();
+
+        ctx.fillStyle = d.state === 'charging' ? '#fde047' : '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(-18, 0, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+function updateAndDrawObstacles(dt) {
+    if (currentState === GAME_STATE.PLAYING) {
+        const isMeteorShower = activeEventType === 'meteor_shower';
+        const isStarRush = activeEventType === 'star_rush';
+
+        if (!isStarRush) {
+            const baseInterval = isMeteorShower ? 0.42 : (1.28 - currentSectorIndex * 0.15 - Math.min(0.28, score * 0.00018));
+            const interval = Math.max(0.38, baseInterval);
+            obstacleTimer += dt;
+            if (obstacleTimer >= interval) {
+                obstacleTimer = 0;
+                spawnObstacle(isMeteorShower ? 'fire_meteor' : null);
+            }
+        }
+    }
+
+    const charCfg = cat.getEquippedConfig();
+    const playerFiring = cat.isFiringLaser();
+    const beamYs = playerFiring ? cat.getActiveBeamYPositions() : [];
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        const ob = obstacles[i];
+
+        if (currentState === GAME_STATE.PLAYING) {
+            ob.x += ob.vx * dt;
+            ob.rotation += ob.rotSpeed * dt;
+
+            if (ob.type === 'sine_comet') {
+                ob.sinePhase += 4.2 * dt;
+                ob.y = Math.max(ob.radius + 14, Math.min(height - ob.radius - 14, ob.baseY + Math.sin(ob.sinePhase) * ob.sineAmp));
+            } else {
+                ob.y += ob.vy * dt;
+                if (ob.y < ob.radius + 14 && ob.vy < 0) ob.vy *= -1;
+                if (ob.y > height - ob.radius - 14 && ob.vy > 0) ob.vy *= -1;
+            }
+
+            if (playerFiring && ob.x + ob.radius > cat.x + 16 && ob.x - ob.radius < width) {
+                const hitBeam = beamYs.some(by => Math.abs(ob.y - by) < ob.radius + 9);
+                if (hitBeam) {
+                    spawnExplosion(ob.x, ob.y, '#e879f9');
+                    shockwaves.push({ x: ob.x, y: ob.y, r: 8, maxR: 85, life: 1, color: '#e879f9' });
+                    screenShake = Math.max(screenShake, 5);
+                    audio.playShieldBreak();
+                    vibrateDevice(30);
+                    addScore(60);
+                    advanceMission('dodge', 1);
+                    spawnFloatingText(ob.x, ob.y, '¡ZAP! +60', '#f0abfc');
+                    obstacles.splice(i, 1);
+                    continue;
+                }
+            }
+
+            const dist = Math.hypot(cat.x - ob.x, cat.y - ob.y);
+            const hitDist = (cat.radius + ob.radius) * 0.81;
+            const nearMissDist = hitDist + 30;
+
+            if (!ob.nearMissed && dist >= hitDist && dist < nearMissDist && ob.x < cat.x) {
+                ob.nearMissed = true;
+                runNearMisses++;
+                if (runNearMisses > saveData.stats.bestRunNearMiss) {
+                    saveData.stats.bestRunNearMiss = runNearMisses;
+                    checkAchievements();
+                }
+                const nmMult = charCfg.passive.nearMissMult || 1.0;
+                const pts = Math.round(50 * nmMult);
+                addScore(pts);
+                registerComboHit();
+                audio.playNearMiss();
+                spawnFloatingText(cat.x + 10, cat.y - 35, `¡ROCE! +${pts * comboMultiplier * (feverActive ? 2 : 1)}`, '#38bdf8');
+                advanceMission('nearmiss', 1);
+            }
+
+            if (!ob.passed && ob.x + ob.radius < cat.x - cat.radius) {
+                ob.passed = true;
+                const dodgeMult = charCfg.passive.dodgeBonus || 1.0;
+                addScore(Math.round(25 * dodgeMult));
+                advanceMission('dodge', 1);
+            }
+
+            if (dist < hitDist) {
+                if (activePowerups.turbo > 0) {
+                    hitStopTimer = 0.038;
+                    spawnExplosion(ob.x, ob.y, '#fde047');
+                    shockwaves.push({ x: ob.x, y: ob.y, r: 10, maxR: 120, life: 1, color: '#fde047' });
+                    screenShake = 11;
+                    audio.playShieldBreak();
+                    addScore(100);
+                    spawnFloatingText(ob.x, ob.y, '¡DESTRUIDO!', '#fde047');
+                    obstacles.splice(i, 1);
+                    continue;
+                } else if (activePowerups.shield) {
+                    hitStopTimer = 0.045;
+                    activePowerups.shield = false;
+                    const shieldBonus = Math.round(75 * (1 + (saveData.upgrades.shield - 1) * 0.2));
+                    addScore(shieldBonus);
+                    spawnExplosion(ob.x, ob.y, '#38bdf8');
+                    shockwaves.push({ x: cat.x, y: cat.y, r: 15, maxR: 165, life: 1, color: '#38bdf8' });
+                    screenShake = 15;
+                    audio.playShieldBreak();
+                    vibrateDevice([80, 30, 80]);
+                    spawnFloatingText(cat.x, cat.y - 30, `¡ESCUDO! +${shieldBonus}`, '#38bdf8');
+                    obstacles.splice(i, 1);
+                    continue;
+                } else {
+                    triggerGameOver();
+                    return;
+                }
+            }
+        }
+
+        drawObstacle(ob);
+
+        if (ob.x + ob.radius < -65) {
+            obstacles.splice(i, 1);
+        }
+    }
+}
+
+function drawObstacle(ob) {
+    ctx.save();
+    ctx.translate(ob.x, ob.y);
+
+    if (ob.type === 'fire_meteor' || ob.type === 'sine_comet') {
+        const isComet = ob.type === 'sine_comet';
+        const grad = ctx.createLinearGradient(0, 0, ob.radius * 2.8, 0);
+        grad.addColorStop(0, isComet ? 'rgba(168, 85, 247, 0.7)' : 'rgba(249, 115, 22, 0.7)');
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, -ob.radius * 0.85);
+        ctx.lineTo(ob.radius * 2.8, 0);
+        ctx.lineTo(0, ob.radius * 0.85);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    ctx.rotate(ob.rotation);
+
+    if (ob.type === 'satellite') {
+        ctx.fillStyle = '#0284c7';
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(-ob.radius * 1.15, -ob.radius * 0.28, ob.radius * 2.3, ob.radius * 0.56);
+        ctx.strokeRect(-ob.radius * 1.15, -ob.radius * 0.28, ob.radius * 2.3, ob.radius * 0.56);
+
+        ctx.fillStyle = '#eab308';
+        ctx.strokeStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(0, 0, ob.radius * 0.52, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = Math.sin(globalTime * 12) > 0 ? '#ef4444' : '#7f1d1d';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (ob.type === 'ice_crystal') {
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.35)';
+        ctx.strokeStyle = '#a5f3fc';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(ob.vertices[0].x, ob.vertices[0].y);
+        for (let j = 1; j < ob.vertices.length; j++) ctx.lineTo(ob.vertices[j].x, ob.vertices[j].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    } else {
+        const isFire = ob.type === 'fire_meteor';
+        const isComet = ob.type === 'sine_comet';
+        ctx.fillStyle = isComet ? '#4c1d95' : (isFire ? '#7c2d12' : '#334155');
+        ctx.strokeStyle = isComet ? '#e879f9' : (isFire ? '#fb923c' : '#94a3b8');
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(ob.vertices[0].x, ob.vertices[0].y);
+        for (let j = 1; j < ob.vertices.length; j++) ctx.lineTo(ob.vertices[j].x, ob.vertices[j].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.5)';
+        ctx.beginPath();
+        ctx.arc(-ob.radius * 0.25, -ob.radius * 0.2, ob.radius * 0.22, 0, Math.PI * 2);
+        ctx.arc(ob.radius * 0.28, ob.radius * 0.2, ob.radius * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+// --- 13. MONEDAS (ESTRELLAS DORADAS Y RUBÍ) Y POWER-UPS ---
+function spawnCoinArc(isBonusWave = false) {
+    const count = isBonusWave ? 8 : (4 + Math.floor(Math.random() * 3));
+    const startY = height * (0.2 + Math.random() * 0.6);
+    const arcHeight = (Math.random() - 0.5) * Math.min(145, height * 0.34);
+    const speed = (220 + currentSectorIndex * 38) * getPlayfieldSpeedScale();
+
+    const charCfg = cat.getEquippedConfig();
+    const rubyChance = 0.08 + (saveData.upgrades.ruby - 1) * 0.07 + (charCfg.passive.rubyChanceBonus || 0);
+
+    for (let i = 0; i < count; i++) {
+        const t = i / (count - 1 || 1);
+        const offsetY = Math.sin(t * Math.PI) * arcHeight;
+        const isRuby = Math.random() < rubyChance;
+        coins.push({
+            x: width + 30 + i * 38,
+            y: Math.max(40, Math.min(height - 40, startY + offsetY)),
+            vx: -speed,
+            radius: isRuby ? 14 : 11.5,
+            isRuby,
+            phase: i * 0.5
+        });
+    }
+}
+
+function spawnPowerupItem() {
+    const types = ['shield', 'magnet', 'turbo', 'laser'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    powerupItems.push({
+        type,
+        x: width + 40,
+        y: height * (0.22 + Math.random() * 0.56),
+        vx: -210 * getPlayfieldSpeedScale(),
+        radius: 18
+    });
+}
+
+function updateAndDrawCollectibles(dt) {
+    const charCfg = cat.getEquippedConfig();
+    const magnetUpgradeMult = 1 + (saveData.upgrades.magnet - 1) * 0.15;
+    const charMagnetMult = charCfg.passive.magnetRangeMult || 1.0;
+    const magnetRange = 260 * magnetUpgradeMult * charMagnetMult;
+    const playerFiring = cat.isFiringLaser();
+    const beamYs = playerFiring ? cat.getActiveBeamYPositions() : [];
+
+    if (currentState === GAME_STATE.PLAYING) {
+        const isStarRush = activeEventType === 'star_rush';
+        coinPatternTimer += dt;
+        if (coinPatternTimer >= (isStarRush ? 1.15 : 2.6)) {
+            coinPatternTimer = 0;
+            spawnCoinArc(isStarRush);
+        }
+
+        powerupTimer += dt;
+        if (powerupTimer >= 8.2) {
+            powerupTimer = 0;
+            spawnPowerupItem();
+        }
+
+        if (activePowerups.magnet > 0) activePowerups.magnet = Math.max(0, activePowerups.magnet - dt);
+        if (activePowerups.turbo > 0) activePowerups.turbo = Math.max(0, activePowerups.turbo - dt);
+        if (activePowerups.laser > 0) activePowerups.laser = Math.max(0, activePowerups.laser - dt);
+    }
+
+    for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i];
+        if (currentState === GAME_STATE.PLAYING) {
+            if (activePowerups.magnet > 0 || feverActive) {
+                const dx = cat.x - c.x;
+                const dy = cat.y - c.y;
+                const d = Math.hypot(dx, dy);
+                const range = feverActive ? Math.max(magnetRange, 300) : magnetRange;
+                if (d < range && d > 1) {
+                    c.x += (dx / d) * 560 * dt;
+                    c.y += (dy / d) * 560 * dt;
+                } else {
+                    c.x += c.vx * dt;
+                }
+            } else {
+                c.x += c.vx * dt;
+            }
+
+            const touchedCat = Math.hypot(cat.x - c.x, cat.y - c.y) < cat.radius + c.radius + 7;
+            const touchedLaser = playerFiring && c.x > cat.x + 15 && c.x < width &&
+                beamYs.some(by => Math.abs(c.y - by) < c.radius + 10);
+
+            if (touchedCat || touchedLaser) {
+                const coinVal = c.isRuby ? 5 : 1;
+                runCoins += coinVal;
+                saveData.coins += coinVal;
+                saveData.stats.totalCoinsEarned += coinVal;
+
+                registerComboHit();
+                addScore(c.isRuby ? 45 : 15);
+                audio.playCoin(comboCount, c.isRuby);
+                spawnFloatingText(
+                    c.x, c.y - 10,
+                    c.isRuby ? '+5 💎' : '+1 ⭐',
+                    c.isRuby ? '#f472b6' : '#fde047'
+                );
+                advanceMission('coins', coinVal);
+                checkAchievements();
+                updateCoinDisplays();
+                coins.splice(i, 1);
+                continue;
+            }
+        }
+
+        ctx.save();
+        ctx.translate(c.x, c.y + Math.sin(globalTime * 6 + c.phase) * 4);
+        ctx.rotate(Math.sin(globalTime * 3 + c.phase) * 0.2);
+        if (c.isRuby) {
+            drawStarShape(ctx, 0, 0, 6, c.radius, c.radius * 0.55, '#f472b6', '#be185d');
+        } else {
+            drawStarShape(ctx, 0, 0, 5, c.radius, c.radius * 0.48, '#fde047', '#b45309');
+        }
+        ctx.restore();
+
+        if (c.x < -30) coins.splice(i, 1);
+    }
+
+    for (let i = powerupItems.length - 1; i >= 0; i--) {
+        const p = powerupItems[i];
+        if (currentState === GAME_STATE.PLAYING) {
+            p.x += p.vx * dt;
+            if (Math.hypot(cat.x - p.x, cat.y - p.y) < cat.radius + p.radius + 7) {
+                activatePowerup(p.type);
+                powerupItems.splice(i, 1);
+                continue;
+            }
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y + Math.sin(globalTime * 5) * 6);
+        const colorMap = {
+            shield: { bg: '#0284c7', border: '#7dd3fc', icon: '🛡️' },
+            magnet: { bg: '#7c3aed', border: '#d8b4fe', icon: '🧲' },
+            turbo:  { bg: '#ea580c', border: '#fde047', icon: '⚡' },
+            laser:  { bg: '#be185d', border: '#f0abfc', icon: '🔫' }
+        };
+        const cfg = colorMap[p.type];
+        ctx.fillStyle = cfg.bg;
+        ctx.strokeStyle = cfg.border;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cfg.icon, 0, 1);
+        ctx.restore();
+
+        if (p.x < -40) powerupItems.splice(i, 1);
+    }
+}
+
+function activatePowerup(type) {
+    const charCfg = cat.getEquippedConfig();
+    audio.playFanfare();
+    vibrateDevice(45);
+    addScore(40);
+
+    if (type === 'shield') {
+        activePowerups.shield = true;
+        spawnFloatingText(cat.x, cat.y - 32, '¡ESCUDO ACTIVO!', '#38bdf8');
+    } else if (type === 'magnet') {
+        const dur = 8.0 + (saveData.upgrades.magnet - 1) * 2.0;
+        activePowerups.magnet = dur;
+        spawnFloatingText(cat.x, cat.y - 32, `¡IMÁN ${dur.toFixed(0)}s!`, '#c084fc');
+    } else if (type === 'turbo') {
+        const baseDur = 5.5 + (saveData.upgrades.turbo - 1) * 1.1;
+        const dur = baseDur * (charCfg.passive.turboMult || 1.0);
+        activePowerups.turbo = dur;
+        spawnFloatingText(cat.x, cat.y - 32, '¡SÚPER TURBO!', '#fde047');
+    } else if (type === 'laser') {
+        const dur = 6.0 + ((saveData.upgrades.laser || 1) - 1) * 1.3;
+        activePowerups.laser = dur;
+        spawnFloatingText(cat.x, cat.y - 32, `¡CAÑÓN LÁSER ${dur.toFixed(0)}s!`, '#f0abfc');
+    }
+}
+
+// --- 14. PARTÍCULAS, ONDAS Y TEXTOS FLOTANTES ---
+function spawnJetpackParticle(x, y, active, palette) {
+    const color = palette[Math.floor(Math.random() * palette.length)];
+    particles.push({
+        x: x + (Math.random() - 0.5) * 6,
+        y: y + (Math.random() - 0.5) * 6,
+        vx: -145 - Math.random() * 135,
+        vy: (active ? 85 : 25) + (Math.random() - 0.5) * 60,
+        r: active ? (3.5 + Math.random() * 4) : 2.5,
+        color,
+        life: 1,
+        decay: active ? 2.7 : 3.2
+    });
+}
+
+function spawnExplosion(x, y, mainColor) {
+    const colors = [mainColor, '#fde047', '#fb7185', '#ffffff'];
+    for (let i = 0; i < 36; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 60 + Math.random() * 270;
+        particles.push({
+            x, y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            r: 3 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 1,
+            decay: 1.3 + Math.random()
+        });
+    }
+}
+
+function spawnFloatingText(x, y, text, color = '#fde047') {
+    floatingTexts.push({ x, y, text, color, life: 1 });
+}
+
+function updateAndDrawEffects(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= p.decay * dt;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.r += (sw.maxR - sw.r) * 8 * dt;
+        sw.life -= 2.2 * dt;
+        if (sw.life <= 0) { shockwaves.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sw.life);
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = 4 * sw.life;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 54 * dt;
+        ft.life -= 1.25 * dt;
+        if (ft.life <= 0) { floatingTexts.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = '700 18px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.strokeStyle = '#060711';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+}
+
+// --- 15. PUNTUACIÓN, NIVELES, EVENTOS Y FONDO PARALAJE ---
+function addScore(basePts) {
+    const totalMult = comboMultiplier * (feverActive ? 2 : 1);
+    score += basePts * totalMult;
+    const scoreEl = document.getElementById('scoreDisplay');
+    scoreEl.textContent = score;
+    scoreEl.classList.remove('score-pop');
+    void scoreEl.offsetWidth;
+    scoreEl.classList.add('score-pop');
+    setTimeout(() => scoreEl.classList.remove('score-pop'), 130);
+
+    checkSectorProgression();
+}
+
+function checkSectorProgression() {
+    let newIndex = 0;
+    for (let i = SECTORS.length - 1; i >= 0; i--) {
+        if (score >= SECTORS[i].minScore) {
+            newIndex = i;
+            break;
+        }
+    }
+
+    if (newIndex > currentSectorIndex) {
+        currentSectorIndex = newIndex;
+        const sec = SECTORS[currentSectorIndex];
+        if (sec.level > saveData.stats.maxSector) {
+            saveData.stats.maxSector = sec.level;
+            checkAchievements();
+        }
+        audio.playFanfare();
+        spawnBgPlanet();
+
+        activeEventType = Math.random() < 0.55 ? 'star_rush' : 'meteor_shower';
+        sectorEventTimer = 6.5;
+        const evLabel = activeEventType === 'star_rush' ? '✨ LLUVIA DE ESTRELLAS ✨' : '☄️ TORMENTA DE METEORITOS ☄️';
+        showLevelBanner(`NIVEL ${sec.level}: ${sec.name.toUpperCase()}`, evLabel);
+    }
+
+    const currSec = SECTORS[currentSectorIndex];
+    const nextSec = SECTORS[currentSectorIndex + 1];
+    document.getElementById('hudSectorBadge').textContent = `NIVEL ${currSec.level}`;
+
+    const fillEl = document.getElementById('levelProgressFill');
+    if (nextSec) {
+        const pct = Math.min(100, Math.max(0, ((score - currSec.minScore) / (nextSec.minScore - currSec.minScore)) * 100));
+        fillEl.style.width = `${pct}%`;
+    } else {
+        fillEl.style.width = '100%';
+    }
+}
+
+function showLevelBanner(sub, title) {
+    const banner = document.getElementById('levelBanner');
+    document.getElementById('bannerSub').textContent = sub;
+    document.getElementById('bannerTitle').textContent = title;
+    banner.classList.add('show');
+    setTimeout(() => banner.classList.remove('show'), 2700);
+}
+
+function renderDynamicBackground(dt) {
+    const targetSec = SECTORS[currentSectorIndex];
+    for (let i = 0; i < 3; i++) {
+        currentBgTop[i] += (targetSec.bgTop[i] - currentBgTop[i]) * 1.5 * dt;
+        currentBgBottom[i] += (targetSec.bgBottom[i] - currentBgBottom[i]) * 1.5 * dt;
+    }
+
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, `rgb(${Math.round(currentBgTop[0])}, ${Math.round(currentBgTop[1])}, ${Math.round(currentBgTop[2])})`);
+    grad.addColorStop(1, `rgb(${Math.round(currentBgBottom[0])}, ${Math.round(currentBgBottom[1])}, ${Math.round(currentBgBottom[2])})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    renderOffscreenNebula(currentSectorIndex);
+    ctx.drawImage(nebulaCanvas, 0, 0);
+
+    if (bgPlanet) {
+        bgPlanet.x -= bgPlanet.speed * dt;
+        if (bgPlanet.x < -bgPlanet.r * 2.5) {
+            spawnBgPlanet();
+        }
+        ctx.save();
+        ctx.translate(bgPlanet.x, bgPlanet.y);
+        ctx.globalAlpha = 0.28;
+
+        const pGrad = ctx.createRadialGradient(-bgPlanet.r * 0.3, -bgPlanet.r * 0.3, 4, 0, 0, bgPlanet.r);
+        pGrad.addColorStop(0, bgPlanet.color);
+        pGrad.addColorStop(1, '#060711');
+        ctx.fillStyle = pGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, bgPlanet.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (bgPlanet.hasRing) {
+            ctx.rotate(bgPlanet.tilt);
+            ctx.strokeStyle = bgPlanet.color;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, bgPlanet.r * 1.85, bgPlanet.r * 0.42, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    if (Math.random() < 0.015 && shootingStars.length < 2) {
+        shootingStars.push({
+            x: width * (0.4 + Math.random() * 0.6),
+            y: Math.random() * height * 0.4,
+            vx: -520,
+            vy: 240,
+            life: 1
+        });
+    }
+    for (let i = shootingStars.length - 1; i >= 0; i--) {
+        const ss = shootingStars[i];
+        ss.x += ss.vx * dt;
+        ss.y += ss.vy * dt;
+        ss.life -= 1.8 * dt;
+        if (ss.life <= 0) { shootingStars.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = ss.life * 0.7;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ss.x, ss.y);
+        ctx.lineTo(ss.x - ss.vx * 0.08, ss.y - ss.vy * 0.08);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    const speedMult = currentState === GAME_STATE.PLAYING
+        ? (1 + currentSectorIndex * 0.32 + (activePowerups.turbo > 0 ? 1.3 : 0) + (feverActive ? 0.5 : 0))
+        : 0.35;
+
+    for (let s of stars) {
+        s.x -= s.speed * speedMult * dt;
+        if (s.x < -5) {
+            s.x = width + 5;
+            s.y = Math.random() * height;
+        }
+        const twinkle = 0.75 + 0.25 * Math.sin(globalTime * 4 + s.phase);
+        ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha * twinkle})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function updateActivePowerupsUI() {
+    const container = document.getElementById('activePowerupsContainer');
+    let html = '';
+
+    if (activePowerups.shield) {
+        html += `
+            <div class="pu-bar-item" style="border-color:#38bdf8;">
+                <div class="pu-bar-header" style="color:#7dd3fc;">
+                    <span>🛡️ ESCUDO</span><span>ACTIVO</span>
+                </div>
+            </div>`;
+    }
+    if (activePowerups.laser > 0) {
+        const maxDur = 6.0 + ((saveData.upgrades.laser || 1) - 1) * 1.3;
+        const pct = Math.min(100, (activePowerups.laser / maxDur) * 100);
+        html += `
+            <div class="pu-bar-item" style="border-color:#f0abfc;">
+                <div class="pu-bar-header" style="color:#f5d0fe;">
+                    <span>🔫 LÁSER</span><span>${activePowerups.laser.toFixed(1)}s</span>
+                </div>
+                <div class="pu-track"><div class="pu-fill" style="width:${pct}%; background:#e879f9;"></div></div>
+            </div>`;
+    }
+    if (activePowerups.magnet > 0) {
+        const maxDur = 8.0 + (saveData.upgrades.magnet - 1) * 2.0;
+        const pct = (activePowerups.magnet / maxDur) * 100;
+        html += `
+            <div class="pu-bar-item" style="border-color:#c084fc;">
+                <div class="pu-bar-header" style="color:#e9d5ff;">
+                    <span>🧲 IMÁN</span><span>${activePowerups.magnet.toFixed(1)}s</span>
+                </div>
+                <div class="pu-track"><div class="pu-fill" style="width:${pct}%; background:#c084fc;"></div></div>
+            </div>`;
+    }
+    if (activePowerups.turbo > 0) {
+        const maxDur = 5.5 + (saveData.upgrades.turbo - 1) * 1.1;
+        const pct = Math.min(100, (activePowerups.turbo / maxDur) * 100);
+        html += `
+            <div class="pu-bar-item" style="border-color:#fde047;">
+                <div class="pu-bar-header" style="color:#fef08a;">
+                    <span>⚡ TURBO</span><span>${activePowerups.turbo.toFixed(1)}s</span>
+                </div>
+                <div class="pu-track"><div class="pu-fill" style="width:${pct}%; background:#fde047;"></div></div>
+            </div>`;
+    }
+    container.innerHTML = html;
+}
+
+// --- 16. FLUJO DE PARTIDA Y SEGUNDA OPORTUNIDAD ---
+function startGame() {
+    audio.init();
+    currentState = GAME_STATE.PLAYING;
+    score = 0;
+    runCoins = 0;
+    runNearMisses = 0;
+    reviveCount = 0;
+    currentSectorIndex = 0;
+    activeEventType = null;
+    sectorEventTimer = 0;
+
+    comboCount = 0;
+    comboMultiplier = 1;
+    comboTimer = 0;
+    feverActive = false;
+    feverTimer = 0;
+
+    obstacles = [];
+    drones = [];
+    coins = [];
+    powerupItems = [];
+    particles = [];
+    floatingTexts = [];
+    shockwaves = [];
+    obstacleTimer = 0.5;
+    coinPatternTimer = 1.1;
+    powerupTimer = 3.2;
+    droneTimer = 3.0;
+
+    const charCfg = cat.getEquippedConfig();
+    activePowerups.shield = !!charCfg.passive.startShield;
+    activePowerups.magnet = 0;
+    activePowerups.turbo = 0;
+    activePowerups.laser = 0;
+
+    cat.reset();
+    cat.vy = -240 * Math.sqrt(getVerticalPhysicsScale());
+
+    saveData.stats.gamesPlayed++;
+    checkAchievements();
+    persistSave();
+
+    document.getElementById('scoreDisplay').textContent = '0';
+    checkSectorProgression();
+    updateCoinDisplays();
+    updateComboUI();
+
+    document.getElementById('hudLeftBox').style.opacity = '1';
+    document.getElementById('hudRightBox').style.opacity = '1';
+
+    hideAllScreens();
+    showLevelBanner('NIVEL 1', SECTORS[0].name.toUpperCase());
+
+    if (!saveData.tutorialSeen) {
+        const tut = document.getElementById('tutorialHint');
+        tut.classList.remove('hidden');
+        setTimeout(() => {
+            tut.classList.add('hidden');
+            saveData.tutorialSeen = true;
+            persistSave();
+        }, 3600);
+    }
+}
+
+function revivePlayer() {
+    const cost = 40 * Math.pow(2, reviveCount);
+    if (saveData.coins < cost) return;
+
+    saveData.coins -= cost;
+    reviveCount++;
+    persistSave();
+    updateCoinDisplays();
+
+    currentState = GAME_STATE.PLAYING;
+    hideAllScreens();
+
+    obstacles = [];
+    drones = [];
+    cat.y = height * 0.45;
+    cat.vy = -220 * Math.sqrt(getVerticalPhysicsScale());
+    activePowerups.shield = true;
+
+    shockwaves.push({ x: cat.x, y: cat.y, r: 20, maxR: Math.max(width, height) * 1.1, life: 1, color: '#38bdf8' });
+    audio.playFanfare();
+    vibrateDevice([40, 30, 60]);
+    spawnFloatingText(cat.x + 20, cat.y - 30, '¡SEGUNDA OPORTUNIDAD!', '#38bdf8');
+
+    document.getElementById('hudLeftBox').style.opacity = '1';
+    document.getElementById('hudRightBox').style.opacity = '1';
+}
+
+function pauseGame() {
+    if (currentState !== GAME_STATE.PLAYING) return;
+    currentState = GAME_STATE.PAUSED;
+    isThrusting = false;
+    document.getElementById('pauseScreen').classList.remove('hidden');
+}
+
+function resumeGame() {
+    if (currentState !== GAME_STATE.PAUSED) return;
+    currentState = GAME_STATE.PLAYING;
+    lastTime = performance.now();
+    document.getElementById('pauseScreen').classList.add('hidden');
+}
+
+function returnToMenu() {
+    currentState = GAME_STATE.MENU;
+    isThrusting = false;
+    currentSectorIndex = 0;
+    feverActive = false;
+    obstacles = [];
+    drones = [];
+    coins = [];
+    powerupItems = [];
+    activePowerups.shield = false;
+    activePowerups.magnet = 0;
+    activePowerups.turbo = 0;
+    activePowerups.laser = 0;
+
+    document.getElementById('tutorialHint').classList.add('hidden');
+    document.getElementById('hudLeftBox').style.opacity = '0';
+    document.getElementById('hudRightBox').style.opacity = '0';
+    updateMenuUI();
+    hideAllScreens();
+    document.getElementById('startScreen').classList.remove('hidden');
+}
+
+function triggerGameOver() {
+    if (currentState === GAME_STATE.GAMEOVER) return;
+    currentState = GAME_STATE.GAMEOVER;
+    isThrusting = false;
+    feverActive = false;
+    screenShake = 22;
+
+    document.getElementById('tutorialHint').classList.add('hidden');
+    audio.playCrash();
+    vibrateDevice([120, 40, 180]);
+    spawnExplosion(cat.x, cat.y, '#fb7185');
+
+    let isNewRecord = false;
+    if (score > saveData.bestScore) {
+        saveData.bestScore = score;
+        isNewRecord = true;
+    }
+    persistSave();
+
+    document.getElementById('finalScoreDisplay').textContent = score;
+    document.getElementById('finalBestDisplay').textContent = saveData.bestScore;
+    document.getElementById('finalLevelDisplay').textContent = `Nivel ${SECTORS[currentSectorIndex].level}`;
+    document.getElementById('finalRunCoinsDisplay').textContent = `+${runCoins} ⭐`;
+    document.getElementById('finalTotalCoinsDisplay').textContent = `${saveData.coins} ⭐`;
+
+    const reviveCost = 40 * Math.pow(2, reviveCount);
+    const reviveBtn = document.getElementById('reviveBtn');
+    document.getElementById('reviveCostText').textContent = reviveCost;
+    reviveBtn.disabled = saveData.coins < reviveCost;
+
+    const badge = document.getElementById('newRecordBadge');
+    if (isNewRecord && score > 0) badge.classList.remove('hidden');
+    else badge.classList.add('hidden');
+
+    setTimeout(() => {
+        document.getElementById('hudLeftBox').style.opacity = '0';
+        document.getElementById('hudRightBox').style.opacity = '0';
+        document.getElementById('gameOverScreen').classList.remove('hidden');
+    }, 480);
+}
+
+function hideAllScreens() {
+    ['startScreen', 'hangarScreen', 'workshopScreen', 'missionsScreen', 'optionsScreen', 'pauseScreen', 'gameOverScreen']
+        .forEach(id => document.getElementById(id).classList.add('hidden'));
+}
+
+// --- 17. INTERFAZ DE HANGAR, TALLER, MISIONES Y LOGROS ---
+function updateCoinDisplays() {
+    ['hudCoinsDisplay', 'menuCoinsDisplay', 'hangarCoinsDisplay', 'workshopCoinsDisplay']
+        .forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = saveData.coins;
+        });
+}
+
+function updateMenuUI() {
+    updateCoinDisplays();
+    document.getElementById('menuBestDisplay').textContent = saveData.bestScore;
+    const cfg = cat.getEquippedConfig();
+    document.getElementById('selectedCharName').textContent = cfg.name;
+    document.getElementById('selectedCharPerk').textContent = cfg.perk;
+    updateMissionNotificationBadge();
+}
+
+function renderHangarList() {
+    updateCoinDisplays();
+    const list = document.getElementById('characterList');
+    list.innerHTML = '';
+
+    CHARACTERS.forEach(char => {
+        const unlocked = saveData.unlockedChars.includes(char.id);
+        const equipped = saveData.equippedChar === char.id;
+
+        const card = document.createElement('div');
+        card.className = `char-card ${equipped ? 'equipped' : ''}`;
+
+        const miniCanvas = document.createElement('canvas');
+        miniCanvas.width = 124;
+        miniCanvas.height = 124;
+        miniCanvas.className = 'char-preview-canvas';
+        const mCtx = miniCanvas.getContext('2d');
+        mCtx.save();
+        mCtx.translate(62, 68);
+        mCtx.scale(1.5, 1.5);
+        drawCatCharacter(mCtx, 0, 0, 21, 0, char, 0, false, false, false, false);
+        mCtx.restore();
+
+        const info = document.createElement('div');
+        info.className = 'char-info';
+        info.innerHTML = `
+            <div class="char-name">
+                <span>${char.name}</span>
+                <span class="rarity-tag" style="background:${char.rarityColor}25; color:${char.rarityColor}; border:1px solid ${char.rarityColor}60;">${char.rarity}</span>
+            </div>
+            <div class="char-perk">${char.perk}</div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.className = 'char-action-btn';
+
+        if (equipped) {
+            btn.classList.add('btn-equipped');
+            btn.textContent = 'EQUIPADO';
+        } else if (unlocked) {
+            btn.classList.add('btn-equip');
+            btn.textContent = 'USAR';
+            btn.onclick = () => {
+                saveData.equippedChar = char.id;
+                persistSave();
+                audio.playCoin(2, false);
+                renderHangarList();
+                updateMenuUI();
+            };
+        } else {
+            btn.classList.add('btn-buy');
+            btn.innerHTML = `${char.price} ⭐`;
+            btn.disabled = saveData.coins < char.price;
+            btn.onclick = () => {
+                if (saveData.coins >= char.price) {
+                    saveData.coins -= char.price;
+                    saveData.unlockedChars.push(char.id);
+                    saveData.equippedChar = char.id;
+                    checkAchievements();
+                    persistSave();
+                    audio.playFanfare();
+                    vibrateDevice(60);
+                    renderHangarList();
+                    updateMenuUI();
+                }
+            };
+        }
+
+        card.appendChild(miniCanvas);
+        card.appendChild(info);
+        card.appendChild(btn);
+        list.appendChild(card);
+    });
+}
+
+function renderWorkshopList() {
+    updateCoinDisplays();
+    const list = document.getElementById('upgradesList');
+    list.innerHTML = '';
+
+    UPGRADE_DEFS.forEach(upg => {
+        const currLvl = saveData.upgrades[upg.id] || 1;
+        const isMax = currLvl >= upg.maxLevel;
+        const cost = upg.baseCost + (currLvl - 1) * upg.costStep;
+
+        const card = document.createElement('div');
+        card.className = 'upgrade-card';
+
+        let pipsHtml = '';
+        for (let l = 1; l <= upg.maxLevel; l++) {
+            pipsHtml += `<div class="pip ${l <= currLvl ? 'filled' : ''}"></div>`;
+        }
+
+        card.innerHTML = `
+            <div class="upgrade-icon-box">${upg.icon}</div>
+            <div class="char-info">
+                <div class="char-name">${upg.name} <span style="font-size:0.78rem; color:#38bdf8;">Nv.${currLvl}</span></div>
+                <div class="char-perk">${upg.getDesc(currLvl)}</div>
+                <div class="level-pips">${pipsHtml}</div>
+            </div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.className = 'char-action-btn';
+
+        if (isMax) {
+            btn.classList.add('btn-equipped');
+            btn.textContent = 'MÁXIMO';
+        } else {
+            btn.classList.add('btn-buy');
+            btn.innerHTML = `${cost} ⭐`;
+            btn.disabled = saveData.coins < cost;
+            btn.onclick = () => {
+                if (saveData.coins >= cost) {
+                    saveData.coins -= cost;
+                    saveData.upgrades[upg.id] = currLvl + 1;
+                    persistSave();
+                    audio.playFanfare();
+                    vibrateDevice(50);
+                    renderWorkshopList();
+                    updateMenuUI();
+                }
+            };
+        }
+
+        card.appendChild(btn);
+        list.appendChild(card);
+    });
+}
+
+function isAchievementClaimable(achId, save) {
+    const view = buildAchievementView(achId, save);
+    const alreadyClaimedCurrentStage = Array.isArray(save.unlockedAchievements) &&
+        save.unlockedAchievements.includes(`${achId}_s${save.achievementStages[achId] || 0}`);
+    return !alreadyClaimedCurrentStage && view.progress >= view.target;
+}
+
+function advanceAchievementToNextStage(achId) {
+    const currentStage = saveData.achievementStages[achId] || 0;
+    const claimKey = `${achId}_s${currentStage}`;
+    if (!saveData.unlockedAchievements.includes(claimKey)) {
+        saveData.unlockedAchievements.push(claimKey);
+    }
+
+    const prevView = buildAchievementView(achId, saveData);
+    saveData.coins += prevView.reward;
+    saveData.stats.totalCoinsEarned += prevView.reward;
+
+    // Si es el logro de flota y ya alcanzó el máximo disponible, no duplicamos más allá del máximo
+    if (achId === 'ach_fleet' && prevView.target >= getMaxFleetCount()) {
+        return prevView;
+    }
+
+    saveData.achievementStages[achId] = currentStage + 1;
+
+    // Si tras duplicar el objetivo el jugador ya cumple el nuevo objetivo, lo encadenamos de inmediato
+    const nextView = buildAchievementView(achId, saveData);
+    if (nextView.progress >= nextView.target) {
+        return advanceAchievementToNextStage(achId);
+    }
+    return prevView;
+}
+
+function checkAchievements() {
+    let anyClaimed = false;
+    ACHIEVEMENT_IDS.forEach(achId => {
+        if (isAchievementClaimable(achId, saveData)) {
+            const claimedView = advanceAchievementToNextStage(achId);
+            anyClaimed = true;
+            showAchievementToast(claimedView.title, claimedView.reward);
+        }
+    });
+    if (anyClaimed) {
+        persistSave();
+        updateCoinDisplays();
+        updateMissionNotificationBadge();
+    }
+}
+
+function showAchievementToast(title, reward) {
+    const toast = document.getElementById('achToast');
+    document.getElementById('achToastTitle').textContent = title;
+    document.getElementById('achToastReward').textContent = `+${reward} ⭐`;
+    toast.classList.add('show');
+    audio.playFanfare();
+    setTimeout(() => toast.classList.remove('show'), 3200);
+}
+
+function advanceMission(type, amount) {
+    let changed = false;
+    saveData.missions.forEach(m => {
+        if (m.type === type) {
+            m.progress += amount;
+            changed = true;
+        }
+    });
+    if (changed) {
+        persistSave();
+        updateMissionNotificationBadge();
+    }
+}
+
+function isChestReady() {
+    const cooldownMs = 4 * 60 * 1000;
+    return (Date.now() - saveData.lastChestTime) >= cooldownMs;
+}
+
+function updateMissionNotificationBadge() {
+    const hasClaimable = isChestReady() || saveData.missions.some(m => m.progress >= m.target);
+    const badge = document.getElementById('missionBadge');
+    if (hasClaimable) badge.classList.remove('hidden');
+    else badge.classList.add('hidden');
+}
+
+let activeRewardsTab = 'missions';
+
+function renderRewardsModal() {
+    const chestBtn = document.getElementById('claimChestBtn');
+    const chestText = document.getElementById('chestStatusText');
+
+    if (isChestReady()) {
+        chestBtn.disabled = false;
+        chestBtn.textContent = 'ABRIR 🎁';
+        chestText.textContent = '¡Cápsula disponible ahora!';
+    } else {
+        chestBtn.disabled = true;
+        const remSec = Math.ceil((4 * 60 * 1000 - (Date.now() - saveData.lastChestTime)) / 1000);
+        const mins = Math.floor(remSec / 60);
+        const secs = (remSec % 60).toString().padStart(2, '0');
+        chestBtn.textContent = `${mins}:${secs}`;
+        chestText.textContent = 'Recargando suministros...';
+    }
+
+    document.getElementById('tabMissionsBtn').classList.toggle('active', activeRewardsTab === 'missions');
+    document.getElementById('tabAchievementsBtn').classList.toggle('active', activeRewardsTab === 'achievements');
+
+    const list = document.getElementById('missionsList');
+    list.innerHTML = '';
+
+    if (activeRewardsTab === 'missions') {
+        saveData.missions.forEach(m => {
+            const done = m.progress >= m.target;
+            const displayProgress = Math.min(m.target, m.progress);
+            const pct = Math.min(100, (m.progress / m.target) * 100);
+
+            const card = document.createElement('div');
+            card.className = 'mission-card';
+            card.innerHTML = `
+                <div class="mission-top">
+                    <span class="mission-desc">${m.desc}</span>
+                    <span style="font-size:0.84rem; color:#94a3b8; font-weight:700;">${displayProgress}/${m.target}</span>
+                </div>
+                <div class="mission-bar-wrap">
+                    <div class="mission-track"><div class="mission-fill" style="width:${pct}%"></div></div>
+                    <button class="char-action-btn ${done ? 'btn-buy' : 'btn-equipped'}" style="min-width:86px; height:38px;" ${!done ? 'disabled' : ''}>
+                        ${done ? `¡+${m.reward} ⭐!` : `${m.reward} ⭐`}
+                    </button>
+                </div>
+            `;
+
+            const btn = card.querySelector('button');
+            if (done) {
+                btn.onclick = () => {
+                    saveData.coins += m.reward;
+                    saveData.stats.totalCoinsEarned += m.reward;
+
+                    // Duplicamos el objetivo anterior y conservamos cualquier excedente de progreso
+                    const leftover = Math.max(0, m.progress - m.target);
+                    m.target = m.target * 2;
+                    m.reward = Math.round(m.reward * 1.75);
+                    m.progress = leftover;
+
+                    if (m.type === 'dodge') m.desc = `Esquiva ${m.target} obstáculos`;
+                    if (m.type === 'coins') m.desc = `Recoge ${m.target} estrellas espaciales`;
+                    if (m.type === 'nearmiss') m.desc = `Haz ${m.target} roces cercanos (Near-Miss)`;
+
+                    checkAchievements();
+                    persistSave();
+                    audio.playFanfare();
+                    vibrateDevice(50);
+                    updateMenuUI();
+                    renderRewardsModal();
+                };
+            }
+            list.appendChild(card);
+        });
+    } else {
+        ACHIEVEMENT_IDS.forEach(achId => {
+            const view = buildAchievementView(achId, saveData);
+            const stage = (saveData.achievementStages && saveData.achievementStages[achId]) || 0;
+            const completedOnce = stage > 0 || view.progress >= view.target;
+            const shownProgress = Math.min(view.target, view.progress);
+            const pct = Math.min(100, (view.progress / view.target) * 100);
+
+            const card = document.createElement('div');
+            card.className = `mission-card ${completedOnce ? 'unlocked-ach' : ''}`;
+            card.innerHTML = `
+                <div class="mission-top">
+                    <span class="mission-desc">${completedOnce ? '🏅' : '🔒'} ${view.title}</span>
+                    <span style="font-size:0.85rem; font-weight:700; color:#fde047;">
+                        +${view.reward} ⭐
+                    </span>
+                </div>
+                <div style="font-size:0.8rem; color:#cbd5e1;">${view.desc}</div>
+                <div class="mission-bar-wrap">
+                    <div class="mission-track"><div class="mission-fill" style="width:${pct}%"></div></div>
+                    <span style="font-size:0.8rem; color:#94a3b8; font-weight:700; min-width:54px; text-align:right;">${shownProgress}/${view.target}</span>
+                </div>
+            `;
+            list.appendChild(card);
+        });
+    }
+}
+
+function syncOptionsUI() {
+    document.getElementById('optSfxToggle').classList.toggle('on', saveData.settings.sfx);
+    document.getElementById('optMusicToggle').classList.toggle('on', saveData.settings.music);
+    document.getElementById('optVibeToggle').classList.toggle('on', saveData.settings.vibe);
+
+    document.querySelectorAll('#sensitivityGroup .seg-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.sens === saveData.settings.sensitivity);
+    });
+}
+
+// --- PANTALLA COMPLETA ---
+function toggleFullscreen() {
+    const docEl = document.documentElement;
+    const isFs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+
+    if (!isFs) {
+        if (docEl.requestFullscreen) {
+            docEl.requestFullscreen().catch(() => {});
+        } else if (docEl.webkitRequestFullscreen) {
+            docEl.webkitRequestFullscreen();
+        } else if (docEl.msRequestFullscreen) {
+            docEl.msRequestFullscreen();
+        }
+    } else {
+        if (document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+        } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+        } else if (document.msExitFullscreen) {
+            document.msExitFullscreen();
+        }
+    }
+}
+
+function updateFullscreenIcon() {
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+    document.getElementById('fsEnterIcon').classList.toggle('hidden', isFs);
+    document.getElementById('fsExitIcon').classList.toggle('hidden', !isFs);
+    setTimeout(resizeCanvas, 80);
+}
+
+// --- 18. EVENTOS DE ENTRADA Y BOTONES ---
+wrapper.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') || e.target.closest('.modal-card')) return;
+    if (currentState === GAME_STATE.PLAYING) {
+        if (e.cancelable) e.preventDefault();
+        audio.init();
+        isThrusting = true;
+    }
+}, { passive: false });
+
+window.addEventListener('pointerup', () => { isThrusting = false; });
+window.addEventListener('pointercancel', () => { isThrusting = false; });
+
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+        if (currentState === GAME_STATE.PLAYING) {
+            e.preventDefault();
+            audio.init();
+            isThrusting = true;
+        }
+    } else if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (currentState === GAME_STATE.PLAYING) pauseGame();
+        else if (currentState === GAME_STATE.PAUSED) resumeGame();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp') isThrusting = false;
+});
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+
+document.getElementById('fullscreenBtn').addEventListener('click', () => {
+    audio.init();
+    toggleFullscreen();
+});
+document.addEventListener('fullscreenchange', updateFullscreenIcon);
+document.addEventListener('webkitfullscreenchange', updateFullscreenIcon);
+
+document.getElementById('openHangarBtn').addEventListener('click', () => {
+    audio.init();
+    renderHangarList();
+    document.getElementById('hangarScreen').classList.remove('hidden');
+});
+document.getElementById('closeHangarBtn').addEventListener('click', () => {
+    document.getElementById('hangarScreen').classList.add('hidden');
+});
+
+document.getElementById('openWorkshopBtn').addEventListener('click', () => {
+    audio.init();
+    renderWorkshopList();
+    document.getElementById('workshopScreen').classList.remove('hidden');
+});
+document.getElementById('closeWorkshopBtn').addEventListener('click', () => {
+    document.getElementById('workshopScreen').classList.add('hidden');
+});
+
+document.getElementById('openMissionsBtn').addEventListener('click', () => {
+    audio.init();
+    renderRewardsModal();
+    document.getElementById('missionsScreen').classList.remove('hidden');
+});
+document.getElementById('closeMissionsBtn').addEventListener('click', () => {
+    document.getElementById('missionsScreen').classList.add('hidden');
+});
+
+document.getElementById('tabMissionsBtn').addEventListener('click', () => {
+    activeRewardsTab = 'missions';
+    renderRewardsModal();
+});
+document.getElementById('tabAchievementsBtn').addEventListener('click', () => {
+    activeRewardsTab = 'achievements';
+    renderRewardsModal();
+});
+
+document.getElementById('claimChestBtn').addEventListener('click', () => {
+    if (!isChestReady()) return;
+    const box = document.getElementById('chestBox');
+    box.classList.remove('opening');
+    void box.offsetWidth;
+    box.classList.add('opening');
+
+    const prizePool = [75, 100, 125, 150];
+    const prize = prizePool[Math.floor(Math.random() * prizePool.length)];
+    saveData.coins += prize;
+    saveData.stats.totalCoinsEarned += prize;
+    saveData.lastChestTime = Date.now();
+    checkAchievements();
+    persistSave();
+    audio.playFanfare();
+    vibrateDevice([40, 30, 70]);
+    updateMenuUI();
+    renderRewardsModal();
+    document.getElementById('chestStatusText').textContent = `¡Has ganado +${prize} ⭐!`;
+});
+
+document.getElementById('openOptionsBtn').addEventListener('click', () => {
+    audio.init();
+    syncOptionsUI();
+    document.getElementById('optionsScreen').classList.remove('hidden');
+});
+document.getElementById('pauseOptionsBtn').addEventListener('click', () => {
+    syncOptionsUI();
+    document.getElementById('optionsScreen').classList.remove('hidden');
+});
+document.getElementById('closeOptionsBtn').addEventListener('click', () => {
+    document.getElementById('optionsScreen').classList.add('hidden');
+});
+
+document.getElementById('optSfxToggle').addEventListener('click', () => {
+    saveData.settings.sfx = !saveData.settings.sfx;
+    persistSave();
+    syncOptionsUI();
+    if (saveData.settings.sfx) { audio.init(); audio.playCoin(3, false); }
+});
+document.getElementById('optMusicToggle').addEventListener('click', () => {
+    saveData.settings.music = !saveData.settings.music;
+    persistSave();
+    syncOptionsUI();
+    if (saveData.settings.music) audio.init();
+});
+document.getElementById('optVibeToggle').addEventListener('click', () => {
+    saveData.settings.vibe = !saveData.settings.vibe;
+    persistSave();
+    syncOptionsUI();
+    if (saveData.settings.vibe) vibrateDevice(40);
+});
+
+document.querySelectorAll('#sensitivityGroup .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        saveData.settings.sensitivity = btn.dataset.sens;
+        persistSave();
+        syncOptionsUI();
+        audio.playCoin(2, false);
+    });
+});
+
+document.getElementById('pauseBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    pauseGame();
+});
+document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+document.getElementById('pauseRestartBtn').addEventListener('click', startGame);
+document.getElementById('pauseMenuBtn').addEventListener('click', returnToMenu);
+
+document.getElementById('reviveBtn').addEventListener('click', revivePlayer);
+document.getElementById('retryBtn').addEventListener('click', startGame);
+document.getElementById('goHomeBtn').addEventListener('click', returnToMenu);
+document.getElementById('goHangarBtn').addEventListener('click', () => {
+    returnToMenu();
+    renderHangarList();
+    document.getElementById('hangarScreen').classList.remove('hidden');
+});
+
+// Utilidades de Dibujo
+function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    if (fill) ctx.fill();
+    if (stroke) ctx.stroke();
+}
+
+function drawStarShape(ctx, cx, cy, spikes, outerR, innerR, fill, stroke) {
+    let rot = Math.PI / 2 * 3;
+    let step = Math.PI / spikes;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+        ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+        rot += step;
+        ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+        rot += step;
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+}
+
+// --- 19. BUCLE PRINCIPAL DE RENDERIZADO ---
+function gameLoop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const rawDt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    if (hitStopTimer > 0) {
+        hitStopTimer -= rawDt;
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+
+    const dt = currentState === GAME_STATE.PAUSED ? 0 : rawDt;
+    globalTime += dt;
+
+    if (currentState === GAME_STATE.PLAYING) {
+        updateComboState(dt);
+        if (sectorEventTimer > 0) {
+            sectorEventTimer -= dt;
+            if (sectorEventTimer <= 0) activeEventType = null;
+        }
+    }
+
+    ctx.save();
+
+    const targetZoom = (currentState === GAME_STATE.PLAYING && (activePowerups.turbo > 0 || feverActive)) ? 1.035 : 1.0;
+    cameraZoom += (targetZoom - cameraZoom) * 5 * rawDt;
+    if (Math.abs(cameraZoom - 1.0) > 0.001) {
+        ctx.translate(width * 0.5, height * 0.5);
+        ctx.scale(cameraZoom, cameraZoom);
+        ctx.translate(-width * 0.5, -height * 0.5);
+    }
+
+    if (screenShake > 0 && dt > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+        screenShake *= Math.pow(0.03, dt);
+        if (screenShake < 0.4) screenShake = 0;
+    }
+
+    renderDynamicBackground(dt);
+    updateAndDrawCollectibles(dt);
+    updateAndDrawObstacles(dt);
+    updateAndDrawDrones(dt);
+    updateAndDrawEffects(dt);
+
+    if (currentState !== GAME_STATE.GAMEOVER) {
+        cat.update(dt);
+        cat.draw();
+    }
+
+    if (currentState === GAME_STATE.PLAYING) {
+        updateActivePowerupsUI();
+    }
+
+    ctx.restore();
+    requestAnimationFrame(gameLoop);
+}
+
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+window.onload = () => {
+    resizeCanvas();
+    checkAchievements();
+    updateMenuUI();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
