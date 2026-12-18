@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MenteMaestra - Puzzles de Ingenio e IQ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka y Nunito para un look divertido y moderno -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tone.js para efectos de sonido sintetizados sin URLs externas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    /* Configuración de tipografía y animaciones personalizadas */
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 40%, #ec4899 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Botones con efecto 3D táctil */
+    .btn-3d {
+      transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+    }
+    .btn-3d:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.22);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+    }
+    .btn-3d:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+    }
+
+    /* Animación de entrada para tarjetas */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(15px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Animación de sacudida al fallar */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shake 0.4s ease-in-out;
+    }
+
+    /* Animación de flotación para el logo/iconos */
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    .animate-float {
+      animation: float 3s ease-in-out infinite;
+    }
+
+    /* Canvas de confeti superpuesto */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* Notificación flotante de puntos */
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+      20% { opacity: 1; transform: translate(-50%, -10px) scale(1.1); }
+      80% { opacity: 1; transform: translate(-50%, -35px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -60px) scale(0.9); }
+    }
+    .score-toast {
+      position: fixed;
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      animation: floatUpFade 2s ease-out forwards;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased flex flex-col">
+
+  <!-- Canvas para confeti de celebración -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Contenedor para notificaciones flotantes de puntos (+150, -15%, etc.) -->
+  <div id="toast-container"></div>
+
+  <!-- Barra superior fija (visible durante el juego) -->
+  <header id="game-header" class="hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-indigo-100 shadow-lg px-4 py-3">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Nivel y dificultad -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-display font-bold text-lg shadow-sm" id="header-level-num">
+          1
+        </div>
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400" id="header-level-text">Nivel 1 de 12</div>
+          <span id="header-difficulty-badge" class="inline-block px-2 py-0.5 text-xs font-extrabold rounded-full bg-emerald-100 text-emerald-700">
+            Fácil
+          </span>
+        </div>
+      </div>
+
+      <!-- Barra de progreso central (oculta en móviles muy pequeños) -->
+      <div class="hidden sm:flex flex-col flex-1 max-w-[200px] mx-2">
+        <div class="flex justify-between text-xs font-bold text-slate-500 mb-1">
+          <span>Progreso</span>
+          <span id="header-progress-pct">0%</span>
+        </div>
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+          <div id="header-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Puntuación, Racha y Sonido -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Racha -->
+        <div class="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1.5 rounded-xl font-display font-bold text-sm sm:text-base shadow-sm" title="Racha de aciertos seguidos">
+          <span>🔥</span>
+          <span id="header-streak">0</span>
+        </div>
+
+        <!-- Puntos -->
+        <div class="flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 text-indigo-700 px-3 py-1.5 rounded-xl font-display font-bold text-sm sm:text-base shadow-sm">
+          <span>⭐</span>
+          <span id="header-score">100</span>
+          <span class="text-xs font-sans font-bold text-indigo-400">pts</span>
+        </div>
+
+        <!-- Toggle Sonido -->
+        <button id="btn-sound" onclick="toggleSound()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors" title="Activar/Desactivar sonido">
+          <span id="sound-icon">🔊</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="flex-1 flex items-center justify-center p-4 sm:p-6">
+
+    <!-- ==========================================
+         PANTALLA 1: INICIO
+    =========================================== -->
+    <section id="screen-start" class="w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden animate-pop border-4 border-white/50">
+      <!-- Banner superior colorido -->
+      <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 p-8 text-center text-white relative overflow-hidden">
+        <div class="text-6xl mb-3 animate-float inline-block drop-shadow-md">🧠✨</div>
+        <h1 class="text-4xl sm:text-5xl font-display font-bold tracking-tight drop-shadow-sm">MenteMaestra</h1>
+        <p class="mt-2 text-indigo-100 text-lg font-semibold">Desafío de Puzzles de Ingenio y Tests de IQ</p>
+      </div>
+
+      <!-- Reglas y detalles -->
+      <div class="p-6 sm:p-8 space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-start gap-3">
+            <span class="text-2xl">🎯</span>
+            <div>
+              <h3 class="font-display font-bold text-emerald-800">12 Niveles Progresivos</h3>
+              <p class="text-sm text-emerald-700 leading-snug">Lógica, secuencias numéricas, patrones visuales y acertijos divididos en 4 dificultades.</p>
+            </div>
+          </div>
+
+          <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 flex items-start gap-3">
+            <span class="text-2xl">⭐</span>
+            <div>
+              <h3 class="font-display font-bold text-indigo-800">Empiezas con 100 pts</h3>
+              <p class="text-sm text-indigo-700 leading-snug">Gana <strong class="text-indigo-900">+100 a +300 pts</strong> por acierto, más bonus por racha y por no usar pistas.</p>
+            </div>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+            <span class="text-2xl">💡</span>
+            <div>
+              <h3 class="font-display font-bold text-amber-800">Pistas y Solución</h3>
+              <p class="text-sm text-amber-700 leading-snug">¿Atascado? Usa hasta 2 pistas paso a paso o revela la solución explicada cuando quieras.</p>
+            </div>
+          </div>
+
+          <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3">
+            <span class="text-2xl">⚠️</span>
+            <div>
+              <h3 class="font-display font-bold text-rose-800">Saltar penaliza -15%</h3>
+              <p class="text-sm text-rose-700 leading-snug">Los intentos fallidos son gratis. Solo pierdes el 15% de tus puntos si pasas sin resolverlo.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botón de inicio -->
+        <div class="pt-2 text-center">
+          <button onclick="startGame()" class="btn-3d w-full sm:w-auto px-12 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-display font-bold text-xl tracking-wide cursor-pointer">
+            🚀 Empezar a jugar
+          </button>
+          <p class="text-xs text-slate-400 mt-3 font-semibold">Juego lúdico y educativo · Sin límite de tiempo</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PANTALLA 2: JUEGO (PUZZLE ACTUAL)
+    =========================================== -->
+    <section id="screen-game" class="hidden w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden animate-pop border-4 border-white/60">
+      <!-- Encabezado de la tarjeta del puzzle -->
+      <div class="bg-slate-50 border-b border-slate-100 px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="puzzle-category-icon" class="text-2xl">🔢</span>
+          <span id="puzzle-category" class="font-display font-bold text-slate-700 text-lg">Secuencia Numérica</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase text-slate-400">Recompensa:</span>
+          <span id="puzzle-reward-badge" class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-display font-bold text-sm">
+            +100 pts
+          </span>
+        </div>
+      </div>
+
+      <!-- Cuerpo del puzzle -->
+      <div class="p-6 sm:p-8 space-y-6">
+        <!-- Enunciado -->
+        <div class="text-center space-y-4">
+          <h2 id="puzzle-question" class="text-xl sm:text-2xl font-display font-bold text-slate-800 leading-snug">
+            ¿Qué número continúa la secuencia?
+          </h2>
+
+          <!-- Bloque visual/patrón opcional -->
+          <div id="puzzle-visual" class="hidden bg-indigo-50/70 border-2 border-dashed border-indigo-200 rounded-2xl p-5 font-display text-2xl sm:text-3xl font-bold text-indigo-900 tracking-wider select-none">
+          </div>
+        </div>
+
+        <!-- Zona de respuesta: Opción múltiple -->
+        <div id="answer-area-mcq" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
+          <!-- Botones generados dinámicamente por JS -->
+        </div>
+
+        <!-- Zona de respuesta: Entrada de texto -->
+        <div id="answer-area-input" class="hidden pt-2 max-w-md mx-auto">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input
+              type="text"
+              id="user-input-answer"
+              placeholder="Escribe tu respuesta aquí..."
+              autocomplete="off"
+              class="flex-1 px-5 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none font-bold text-lg text-center sm:text-left transition-all"
+            />
+            <button
+              id="btn-submit-input"
+              onclick="checkInputAnswer()"
+              class="btn-3d px-6 py-3.5 rounded-2xl bg-indigo-600 text-white font-display font-bold text-lg cursor-pointer shrink-0"
+            >
+              Comprobar ✓
+            </button>
+          </div>
+          <p class="text-xs text-slate-400 text-center mt-2 font-semibold">No importan las mayúsculas ni las tildes.</p>
+        </div>
+
+        <!-- Banner de feedback (acierto / error) -->
+        <div id="feedback-box" class="hidden rounded-2xl p-4 font-bold text-center transition-all"></div>
+
+        <!-- Área de Pistas desplegables -->
+        <div id="hints-container" class="hidden space-y-2.5">
+          <!-- Pistas agregadas dinámicamente -->
+        </div>
+
+        <!-- Área de Solución explicada -->
+        <div id="solution-box" class="hidden bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-5 space-y-2">
+          <div class="flex items-center gap-2 text-emerald-800 font-display font-bold text-lg">
+            <span>📖</span>
+            <span>Solución y explicación:</span>
+          </div>
+          <p class="text-emerald-900 font-extrabold text-base" id="solution-answer-text"></p>
+          <p class="text-emerald-700 text-sm leading-relaxed" id="solution-explanation-text"></p>
+        </div>
+
+        <!-- Barra de herramientas inferior (Pista, Solución, Saltar/Siguiente) -->
+        <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="btn-hint"
+              onclick="showNextHint()"
+              class="btn-3d px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>💡</span>
+              <span id="btn-hint-text">Ver pista (2)</span>
+            </button>
+
+            <button
+              id="btn-solution"
+              onclick="revealSolution()"
+              class="btn-3d px-4 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>👁️</span>
+              <span>Ver solución</span>
+            </button>
+          </div>
+
+          <!-- Botón principal de avance (cambia entre Saltar -15% y Siguiente Nivel) -->
+          <button
+            id="btn-next-action"
+            onclick="handleNextAction()"
+            class="btn-3d px-6 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer ml-auto"
+          >
+            <span id="btn-next-text">Saltar (-15%)</span>
+            <span>➡️</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PANTALLA 3: RESULTADOS FINALES
+    =========================================== -->
+    <section id="screen-end" class="hidden w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden animate-pop border-4 border-white/60 text-center">
+      <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 p-8 text-white">
+        <div id="final-emoji" class="text-6xl mb-2 animate-float inline-block">🏆</div>
+        <h2 class="text-3xl sm:text-4xl font-display font-bold">¡Desafío Completado!</h2>
+        <p class="text-indigo-100 font-semibold mt-1">Aquí tienes tu resumen de ingenio</p>
+      </div>
+
+      <div class="p-6 sm:p-8 space-y-6">
+        <!-- Rango de Ingenio / IQ estimado lúdico -->
+        <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-5">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-400">Tu Rango de Ingenio (Modo Lúdico)</div>
+          <div id="final-rank-title" class="text-2xl sm:text-3xl font-display font-bold text-indigo-700 mt-1">
+            Mente Brillante
+          </div>
+          <div id="final-iq-badge" class="inline-block mt-2 px-4 py-1 rounded-full bg-indigo-600 text-white font-display font-bold text-sm">
+            IQ Estimado (diversión): 128
+          </div>
+          <p id="final-rank-desc" class="text-sm text-indigo-800 mt-2 font-medium"></p>
+        </div>
+
+        <!-- Estadísticas en grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+            <div class="text-xs font-bold text-slate-400">Puntos</div>
+            <div id="final-score" class="text-2xl font-display font-bold text-indigo-600">0</div>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+            <div class="text-xs font-bold text-emerald-500">Resueltos</div>
+            <div id="final-solved" class="text-2xl font-display font-bold text-emerald-700">0/12</div>
+          </div>
+          <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3">
+            <div class="text-xs font-bold text-rose-400">Saltados</div>
+            <div id="final-skipped" class="text-2xl font-display font-bold text-rose-600">0</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+            <div class="text-xs font-bold text-amber-500">Mejor Racha</div>
+            <div id="final-best-streak" class="text-2xl font-display font-bold text-amber-700">0</div>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400 font-semibold">
+          *El valor de IQ mostrado es únicamente recreativo y no constituye una evaluación psicológica oficial.
+        </p>
+
+        <button onclick="startGame()" class="btn-3d w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-display font-bold text-lg cursor-pointer">
+          🔄 Volver a jugar
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // BASE DE DATOS DE PUZZLES (12 niveles progresivos: Fácil -> Genio)
+    // =========================================================================
+    const PUZZLES = [
+      // --- FÁCIL (+100 pts) ---
+      {
+        level: 1,
+        difficulty: "Fácil",
+        basePoints: 100,
+        category: "Secuencia Numérica",
+        icon: "🔢",
+        type: "mcq",
+        question: "¿Qué número continúa la siguiente secuencia?",
+        visual: "2   •   4   •   8   •   16   •   ?",
+        options: ["24", "30", "32", "36"],
+        answer: "32",
+        hints: [
+          "Fíjate en cómo cambia cada número respecto al anterior.",
+          "Cada número se obtiene multiplicando el anterior por 2."
+        ],
+        explanation: "Es una progresión geométrica donde cada término se duplica: 2×2=4, 4×2=8, 8×2=16, 16×2=32."
+      },
+      {
+        level: 2,
+        difficulty: "Fácil",
+        basePoints: 100,
+        category: "Acertijo Clásico",
+        icon: "🤔",
+        type: "input",
+        question: "Tengo ciudades, pero no casas. Tengo montañas, pero no árboles. Tengo agua, pero no peces. ¿Qué soy?",
+        visual: "🏙️❌  ⛰️❌  🌊❌",
+        answer: ["mapa", "un mapa", "el mapa"],
+        hints: [
+          "Es un objeto plano que usas para orientarte o viajar.",
+          "Muestra países, ríos y capitales dibujados."
+        ],
+        explanation: "Un mapa representa ciudades, montañas y mares de forma gráfica, pero no tiene objetos reales dentro."
+      },
+      {
+        level: 3,
+        difficulty: "Fácil",
+        basePoints: 100,
+        category: "Patrón Visual",
+        icon: "🎨",
+        type: "mcq",
+        question: "¿Qué figura debe ir en lugar del interrogante?",
+        visual: "🔴 🔵 🔵   |   🟢 🟡 🟡   |   🟣 🟠 ?",
+        options: ["🟣", "🟠", "🔵", "🟡"],
+        answer: "🟠",
+        hints: [
+          "Observa la repetición dentro de cada grupo de tres círculos.",
+          "El patrón en cada grupo es: A - B - B."
+        ],
+        explanation: "En cada trío, el segundo color se repite en la tercera posición. Por tanto, tras 🟣 🟠 viene 🟠."
+      },
+
+      // --- MEDIO (+150 pts) ---
+      {
+        level: 4,
+        difficulty: "Medio",
+        basePoints: 150,
+        category: "Lógica Rápida",
+        icon: "🏃",
+        type: "mcq",
+        question: "En una carrera, adelantas al corredor que iba en segundo lugar. ¿En qué posición te encuentras ahora?",
+        visual: "1º 🏃   ←   Tú adelantas al 2º 🏃",
+        options: ["Primero (1º)", "Segundo (2º)", "Tercero (3º)", "Último"],
+        answer: "Segundo (2º)",
+        hints: [
+          "Piensa en a quién has adelantado exactamente.",
+          "No has adelantado al que iba primero."
+        ],
+        explanation: "Si adelantas al segundo, ocupas su lugar (2º). El que iba primero sigue delante de ti."
+      },
+      {
+        level: 5,
+        difficulty: "Medio",
+        basePoints: 150,
+        category: "Sucesión de Fibonacci",
+        icon: "🌀",
+        type: "input",
+        question: "Encuentra el número que falta en esta famosa secuencia:",
+        visual: "1   •   1   •   2   •   3   •   5   •   8   •   ?",
+        answer: ["13"],
+        hints: [
+          "Suma dos números consecutivos para ver qué obtienes.",
+          "5 + 8 te dará la respuesta correcta."
+        ],
+        explanation: "Es la sucesión de Fibonacci: cada número es la suma de los dos anteriores (5 + 8 = 13)."
+      },
+      {
+        level: 6,
+        difficulty: "Medio",
+        basePoints: 150,
+        category: "Razonamiento Verbal",
+        icon: "📅",
+        type: "input",
+        question: "Si ayer fuera mañana, hoy sería viernes. ¿Qué día de la semana es hoy realmente?",
+        visual: "Ayer = Mañana  ⇒  Hoy sería Viernes",
+        answer: ["domingo", "el domingo"],
+        hints: [
+          "Si 'hoy' es viernes en ese supuesto, entonces ese 'mañana' es jueves.",
+          "Si el día que realmente es mañana fuera jueves... espera, léelo al revés: si el viernes es 'ayer' del día siguiente, hoy está a dos días del viernes."
+        ],
+        explanation: "Si 'ayer' fuese 'mañana' (o sea, hoy fuese miércoles, su ayer sería martes... no, probemos con Domingo: el ayer del domingo es sábado, si ese fuese mañana hoy sería viernes). ¡Hoy es domingo!"
+      },
+
+      // --- DIFÍCIL (+200 pts) ---
+      {
+        level: 7,
+        difficulty: "Difícil",
+        basePoints: 200,
+        category: "Test de IQ Matemático",
+        icon: "🧮",
+        type: "input",
+        question: "Un bate y una pelota cuestan 1,10 € en total. El bate cuesta 1,00 € más que la pelota. ¿Cuántos céntimos cuesta la pelota?",
+        visual: "🏏 + ⚾ = 1,10 €  |  🏏 = ⚾ + 1,00 €",
+        answer: ["5", "5 centimos", "0,05", "0.05", "cinco"],
+        hints: [
+          "Cuidado con la trampa intuitiva: si la pelota costara 10 céntimos, el bate costaría 1,10 €.",
+          "Plantea la ecuación: P + (P + 100) = 110 céntimos."
+        ],
+        explanation: "La pelota cuesta 5 céntimos y el bate 1,05 € (exactamente 1 € más). Juntos suman 1,10 €."
+      },
+      {
+        level: 8,
+        difficulty: "Difícil",
+        basePoints: 200,
+        category: "Secuencia Alfanumérica",
+        icon: "🔤",
+        type: "mcq",
+        question: "¿Qué letra continúa la siguiente serie lógica en español?",
+        visual: "U   •   D   •   T   •   C   •   C   •   S   •   ?",
+        options: ["O", "S", "N", "D"],
+        answer: "S",
+        hints: [
+          "No busques saltos en el abecedario; piensa en palabras cotidianas.",
+          "Cada letra es la inicial de un número: Uno, Dos, Tres..."
+        ],
+        explanation: "Son las iniciales de los números: Uno, Dos, Tres, Cuatro, Cinco, Seis, Siete (S)."
+      },
+      {
+        level: 9,
+        difficulty: "Difícil",
+        basePoints: 200,
+        category: "Patrón de Potencias",
+        icon: "⚡",
+        type: "input",
+        question: "Descubre la regla y escribe el número que falta:",
+        visual: "2  →  6     |     3  →  12     |     4  →  20     |     5  →  ?",
+        answer: ["30"],
+        hints: [
+          "Prueba a multiplicar cada número por el número que le sigue.",
+          "2×3=6, 3×4=12, 4×5=20..."
+        ],
+        explanation: "La fórmula es n × (n + 1). Para n = 5, el resultado es 5 × 6 = 30."
+      },
+
+      // --- GENIO (+300 pts) ---
+      {
+        level: 10,
+        difficulty: "Genio",
+        basePoints: 300,
+        category: "Lógica de Relojes",
+        icon: "⏱️",
+        type: "mcq",
+        question: "Si 5 máquinas tardan 5 minutos en fabricar 5 piezas, ¿cuánto tardarán 100 máquinas en fabricar 100 piezas?",
+        visual: "5⚙️ → 5 min → 5📦   |   100⚙️ → ? → 100📦",
+        options: ["100 minutos", "20 minutos", "5 minutos", "1 minuto"],
+        answer: "5 minutos",
+        hints: [
+          "Calcula cuánto tarda UNA sola máquina en fabricar UNA pieza.",
+          "Si trabajan todas a la vez en paralelo, no se suman sus tiempos."
+        ],
+        explanation: "Cada máquina tarda 5 minutos en hacer 1 pieza. Si 100 máquinas trabajan simultáneamente, en 5 minutos hacen 100 piezas."
+      },
+      {
+        level: 11,
+        difficulty: "Genio",
+        basePoints: 300,
+        category: "Acertijo de Familia",
+        icon: "👨‍👦",
+        type: "mcq",
+        question: "Un hombre mira un retrato y dice: «No tengo hermanos ni hermanas, pero el padre de este hombre es el hijo de mi padre». ¿Quién está en el retrato?",
+        visual: "«El padre de él = El hijo de mi padre»",
+        options: ["Su padre", "Su hijo", "Él mismo", "Su abuelo"],
+        answer: "Su hijo",
+        hints: [
+          "Sustituye la frase «el hijo de mi padre» sabiendo que no tiene hermanos.",
+          "Entonces la frase queda: «El padre de este hombre soy YO»."
+        ],
+        explanation: "Como no tiene hermanos, «el hijo de mi padre» es él mismo. Por tanto, él es el padre de la persona del retrato: es su hijo."
+      },
+      {
+        level: 12,
+        difficulty: "Genio",
+        basePoints: 300,
+        category: "Crecimiento Exponencial",
+        icon: "🪷",
+        type: "input",
+        question: "En un lago hay un nenúfar que duplica su tamaño cada día. Si tarda 48 días en cubrir todo el lago, ¿cuántos días tarda en cubrir la mitad?",
+        visual: "Día 48 = 100% del lago 🪷  |  ¿Día ? = 50% del lago?",
+        answer: ["47", "dia 47", "el 47"],
+        hints: [
+          "Piensa hacia atrás desde el día 48 en lugar de hacia adelante.",
+          "Si cada día se duplica, el día anterior tenía exactamente la mitad."
+        ],
+        explanation: "Como duplica su tamaño cada día, el día anterior a llenarlo por completo (día 47) cubría exactamente la mitad del lago."
+      }
+    ];
+
+    // =========================================================================
+    // ESTADO GLOBAL DEL JUEGO
+    // =========================================================================
+    let currentIndex = 0;
+    let score = 100;
+    let streak = 0;
+    let bestStreak = 0;
+    let solvedCount = 0;
+    let skippedCount = 0;
+    let hintsUsedThisLevel = 0;
+    let isLevelResolved = false;
+    let soundEnabled = true;
+
+    // =========================================================================
+    // EFECTOS DE SONIDO CON TONE.JS
+    // =========================================================================
+    function playTone(type) {
+      if (!soundEnabled || typeof Tone === 'undefined') return;
+      try {
+        if (Tone.context.state !== 'running') Tone.start();
+        const synth = new Tone.Synth().toDestination();
+        const now = Tone.now();
+        if (type === 'correct') {
+          synth.triggerAttackRelease("C5", "0.1", now);
+          synth.triggerAttackRelease("E5", "0.1", now + 0.1);
+          synth.triggerAttackRelease("G5", "0.25", now + 0.2);
+        } else if (type === 'wrong') {
+          synth.triggerAttackRelease("G3", "0.15", now);
+          synth.triggerAttackRelease("Eb3", "0.25", now + 0.12);
+        } else if (type === 'skip') {
+          synth.triggerAttackRelease("C4", "0.1", now);
+          synth.triggerAttackRelease("A3", "0.2", now + 0.1);
+        } else if (type === 'hint') {
+          synth.triggerAttackRelease("A5", "0.12", now);
+        }
+      } catch (e) {
+        // Silenciar si el navegador bloquea el audio
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+    }
+
+    // =========================================================================
+    // UTILIDADES: Normalización de texto y notificaciones
+    // =========================================================================
+    function normalizeText(str) {
+      return String(str)
+        .toLowerCase()
+        .trim()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, ""); // Quita tildes
+    }
+
+    function showToast(text, colorClass) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `score-toast px-5 py-2.5 rounded-full font-display font-bold text-lg shadow-xl text-white ${colorClass}`;
+      el.textContent = text;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 2000);
+    }
+
+    function getDifficultyBadgeClasses(diff) {
+      switch (diff) {
+        case "Fácil": return "bg-emerald-100 text-emerald-700";
+        case "Medio": return "bg-amber-100 text-amber-700";
+        case "Difícil": return "bg-orange-100 text-orange-700";
+        case "Genio": return "bg-rose-100 text-rose-700";
+        default: return "bg-slate-100 text-slate-700";
+      }
+    }
+
+    // =========================================================================
+    // NAVEGACIÓN Y RENDERIZADO
+    // =========================================================================
+    function startGame() {
+      currentIndex = 0;
+      score = 100;
+      streak = 0;
+      bestStreak = 0;
+      solvedCount = 0;
+      skippedCount = 0;
+
+      document.getElementById('screen-start').classList.add('hidden');
+      document.getElementById('screen-end').classList.add('hidden');
+      document.getElementById('game-header').classList.remove('hidden');
+      document.getElementById('screen-game').classList.remove('hidden');
+
+      loadPuzzle(currentIndex);
+    }
+
+    function updateHeader() {
+      const puzzle = PUZZLES[currentIndex];
+      const total = PUZZLES.length;
+      const pct = Math.round((currentIndex / total) * 100);
+
+      document.getElementById('header-level-num').textContent = puzzle.level;
+      document.getElementById('header-level-text').textContent = `Nivel ${puzzle.level} de ${total}`;
+
+      const badge = document.getElementById('header-difficulty-badge');
+      badge.textContent = puzzle.difficulty;
+      badge.className = `inline-block px-2 py-0.5 text-xs font-extrabold rounded-full ${getDifficultyBadgeClasses(puzzle.difficulty)}`;
+
+      document.getElementById('header-progress-pct').textContent = `${pct}%`;
+      document.getElementById('header-progress-bar').style.width = `${pct}%`;
+      document.getElementById('header-streak').textContent = streak;
+      document.getElementById('header-score').textContent = Math.max(0, Math.round(score));
+    }
+
+    function loadPuzzle(index) {
+      const puzzle = PUZZLES[index];
+      hintsUsedThisLevel = 0;
+      isLevelResolved = false;
+
+      updateHeader();
+
+      // Animación suave de reinicio de tarjeta
+      const card = document.getElementById('screen-game');
+      card.classList.remove('animate-pop');
+      void card.offsetWidth; // Trigger reflow
+      card.classList.add('animate-pop');
+
+      // Datos básicos
+      document.getElementById('puzzle-category-icon').textContent = puzzle.icon;
+      document.getElementById('puzzle-category').textContent = puzzle.category;
+      document.getElementById('puzzle-reward-badge').textContent = `+${puzzle.basePoints} pts`;
+      document.getElementById('puzzle-question').textContent = puzzle.question;
+
+      // Bloque visual
+      const visualEl = document.getElementById('puzzle-visual');
+      if (puzzle.visual) {
+        visualEl.textContent = puzzle.visual;
+        visualEl.classList.remove('hidden');
+      } else {
+        visualEl.classList.add('hidden');
+      }
+
+      // Reset de contenedores
+      document.getElementById('feedback-box').classList.add('hidden');
+      document.getElementById('hints-container').innerHTML = '';
+      document.getElementById('hints-container').classList.add('hidden');
+      document.getElementById('solution-box').classList.add('hidden');
+
+      // Botones de pista y solución
+      const btnHint = document.getElementById('btn-hint');
+      btnHint.disabled = false;
+      document.getElementById('btn-hint-text').textContent = `Ver pista (${puzzle.hints.length})`;
+      document.getElementById('btn-solution').disabled = false;
+
+      // Botón principal de siguiente / saltar
+      updateNextButtonState();
+
+      // Renderizar área de respuesta según tipo
+      const mcqArea = document.getElementById('answer-area-mcq');
+      const inputArea = document.getElementById('answer-area-input');
+
+      if (puzzle.type === 'mcq') {
+        mcqArea.classList.remove('hidden');
+        inputArea.classList.add('hidden');
+        mcqArea.innerHTML = '';
+        const letters = ['A', 'B', 'C', 'D'];
+
+        puzzle.options.forEach((opt, i) => {
+          const btn = document.createElement('button');
+          btn.className = "btn-3d mcq-option w-full p-4 rounded-2xl bg-slate-50 hover:bg-indigo-50 border-2 border-slate-200 hover:border-indigo-400 text-left flex items-center gap-3 font-bold text-slate-700 cursor-pointer";
+          btn.innerHTML = `
+            <span class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-indigo-600 font-display flex items-center justify-center shrink-0">${letters[i]}</span>
+            <span class="text-base sm:text-lg">${opt}</span>
+          `;
+          btn.onclick = () => checkMcqAnswer(opt, btn);
+          mcqArea.appendChild(btn);
+        });
+      } else {
+        mcqArea.classList.add('hidden');
+        inputArea.classList.remove('hidden');
+        const input = document.getElementById('user-input-answer');
+        input.value = '';
+        input.disabled = false;
+        document.getElementById('btn-submit-input').disabled = false;
+        setTimeout(() => input.focus(), 100);
+      }
+    }
+
+    // Permitir enviar con tecla Enter en puzzles de texto
+    document.getElementById('user-input-answer').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !isLevelResolved) {
+        checkInputAnswer();
+      }
+    });
+
+    function updateNextButtonState() {
+      const btn = document.getElementById('btn-next-action');
+      const txt = document.getElementById('btn-next-text');
+      const isLast = currentIndex === PUZZLES.length - 1;
+
+      if (isLevelResolved) {
+        btn.className = "btn-3d px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer ml-auto";
+        txt.textContent = isLast ? "Ver resultados finales" : "Siguiente nivel";
+      } else {
+        btn.className = "btn-3d px-6 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer ml-auto";
+        txt.textContent = isLast ? "Saltar y terminar (-15%)" : "Saltar (-15%)";
+      }
+    }
+
+    // =========================================================================
+    // VALIDACIÓN DE RESPUESTAS
+    // =========================================================================
+    function checkMcqAnswer(selected, btnElement) {
+      if (isLevelResolved) return;
+      const puzzle = PUZZLES[currentIndex];
+
+      if (selected === puzzle.answer) {
+        btnElement.classList.remove('bg-slate-50', 'border-slate-200', 'hover:bg-indigo-50');
+        btnElement.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+        handleSuccess();
+      } else {
+        btnElement.classList.add('animate-shake', 'bg-rose-50', 'border-rose-400', 'text-rose-800');
+        setTimeout(() => btnElement.classList.remove('animate-shake'), 450);
+        handleWrongAttempt();
+      }
+    }
+
+    function checkInputAnswer() {
+      if (isLevelResolved) return;
+      const input = document.getElementById('user-input-answer');
+      const val = normalizeText(input.value);
+
+      if (!val) {
+        input.classList.add('animate-shake', 'border-amber-400');
+        setTimeout(() => input.classList.remove('animate-shake', 'border-amber-400'), 450);
+        return;
+      }
+
+      const puzzle = PUZZLES[currentIndex];
+      const accepted = puzzle.answer.map(a => normalizeText(a));
+
+      if (accepted.includes(val)) {
+        input.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
+        handleSuccess();
+      } else {
+        input.classList.add('animate-shake', 'border-rose-400', 'bg-rose-50');
+        setTimeout(() => {
+          input.classList.remove('animate-shake', 'border-rose-400', 'bg-rose-50');
+        }, 450);
+        handleWrongAttempt();
+      }
+    }
+
+    function handleSuccess() {
+      isLevelResolved = true;
+      solvedCount++;
+      streak++;
+      if (streak > bestStreak) bestStreak = streak;
+
+      const puzzle = PUZZLES[currentIndex];
+      let earned = puzzle.basePoints;
+      let bonusNotes = [];
+
+      // Bonus por no usar pistas
+      if (hintsUsedThisLevel === 0) {
+        earned += 25;
+        bonusNotes.push("+25 sin pistas");
+      }
+      // Bonus por racha (a partir de 2 aciertos seguidos)
+      if (streak >= 2) {
+        const streakBonus = (streak - 1) * 15;
+        earned += streakBonus;
+        bonusNotes.push(`+${streakBonus} racha 🔥`);
+      }
+
+      score += earned;
+      playTone('correct');
+      launchConfetti();
+      showToast(`+${earned} pts 🎉`, "bg-emerald-500");
+
+      const fb = document.getElementById('feedback-box');
+      fb.className = "rounded-2xl p-4 font-bold text-center bg-emerald-100 border-2 border-emerald-300 text-emerald-800 animate-pop";
+      fb.innerHTML = `✅ ¡Excelente! Respuesta correcta. Has sumado <span class="font-display text-lg">${earned} pts</span>${bonusNotes.length ? ` <span class="text-xs block text-emerald-700 mt-1">(${bonusNotes.join(' · ')})</span>` : ''}`;
+      fb.classList.remove('hidden');
+
+      // Mostrar explicación también al acertar
+      showSolutionBox(puzzle, false);
+      disableAnswerInputs();
+      updateHeader();
+      updateNextButtonState();
+    }
+
+    function handleWrongAttempt() {
+      playTone('wrong');
+      const fb = document.getElementById('feedback-box');
+      fb.className = "rounded-2xl p-3.5 font-bold text-center bg-rose-50 border-2 border-rose-200 text-rose-700";
+      fb.textContent = "❌ No es correcto. ¡Sigue intentándolo o pide una pista! (Sin penalización)";
+      fb.classList.remove('hidden');
+    }
+
+    function disableAnswerInputs() {
+      document.querySelectorAll('.mcq-option').forEach(b => b.disabled = true);
+      const input = document.getElementById('user-input-answer');
+      if (input) input.disabled = true;
+      const submitBtn = document.getElementById('btn-submit-input');
+      if (submitBtn) submitBtn.disabled = true;
+      document.getElementById('btn-hint').disabled = true;
+      document.getElementById('btn-solution').disabled = true;
+    }
+
+    // =========================================================================
+    // PISTAS, SOLUCIÓN Y SALTAR (-15%)
+    // =========================================================================
+    function showNextHint() {
+      const puzzle = PUZZLES[currentIndex];
+      if (hintsUsedThisLevel >= puzzle.hints.length) return;
+
+      playTone('hint');
+      const container = document.getElementById('hints-container');
+      container.classList.remove('hidden');
+
+      const hintEl = document.createElement('div');
+      hintEl.className = "bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-sm text-amber-900 font-semibold flex items-start gap-2 animate-pop";
+      hintEl.innerHTML = `<span class="text-lg">💡</span><span><strong>Pista ${hintsUsedThisLevel + 1}:</strong> ${puzzle.hints[hintsUsedThisLevel]}</span>`;
+      container.appendChild(hintEl);
+
+      hintsUsedThisLevel++;
+      const remaining = puzzle.hints.length - hintsUsedThisLevel;
+      const btnHint = document.getElementById('btn-hint');
+      if (remaining > 0) {
+        document.getElementById('btn-hint-text').textContent = `Ver pista (${remaining})`;
+      } else {
+        document.getElementById('btn-hint-text').textContent = `Sin más pistas`;
+        btnHint.disabled = true;
+      }
+    }
+
+    function revealSolution() {
+      if (isLevelResolved) return;
+      const puzzle = PUZZLES[currentIndex];
+
+      // Mostrar solución sin sumar puntos; si decide saltar/avanzar contará como visto sin premio
+      showSolutionBox(puzzle, true);
+      document.getElementById('btn-solution').disabled = true;
+      document.getElementById('btn-hint').disabled = true;
+
+      // Marcamos el nivel como resuelto/visto sin sumar puntos ni incrementar racha
+      isLevelResolved = true;
+      streak = 0;
+      skippedCount++;
+      disableAnswerInputs();
+      updateHeader();
+      updateNextButtonState();
+
+      showToast("Solución revelada (0 pts)", "bg-sky-500");
+    }
+
+    function showSolutionBox(puzzle, wasRevealed) {
+      const box = document.getElementById('solution-box');
+      const answerDisplay = Array.isArray(puzzle.answer) ? puzzle.answer[0].toUpperCase() : puzzle.answer;
+      document.getElementById('solution-answer-text').textContent = `Respuesta correcta: ${answerDisplay}`;
+      document.getElementById('solution-explanation-text').textContent = puzzle.explanation;
+      box.classList.remove('hidden');
+
+      if (wasRevealed) {
+        const fb = document.getElementById('feedback-box');
+        fb.className = "rounded-2xl p-3.5 font-bold text-center bg-sky-50 border-2 border-sky-200 text-sky-800";
+        fb.textContent = "👀 Has revelado la solución. No se suman puntos en este nivel.";
+        fb.classList.remove('hidden');
+      }
+    }
+
+    function handleNextAction() {
+      // Si NO ha resuelto el puzzle, se penaliza -15% de la puntuación actual
+      if (!isLevelResolved) {
+        const penalty = Math.round(score * 0.15);
+        score = Math.max(0, score - penalty);
+        streak = 0;
+        skippedCount++;
+        playTone('skip');
+        showToast(`-${penalty} pts (-15% por saltar)`, "bg-rose-500");
+      }
+
+      if (currentIndex < PUZZLES.length - 1) {
+        currentIndex++;
+        loadPuzzle(currentIndex);
+      } else {
+        showEndScreen();
+      }
+    }
+
+    // =========================================================================
+    // PANTALLA FINAL Y RANGO DE INGENIO
+    // =========================================================================
+    function showEndScreen() {
+      document.getElementById('game-header').classList.add('hidden');
+      document.getElementById('screen-game').classList.add('hidden');
+      document.getElementById('screen-end').classList.remove('hidden');
+
+      const finalScore = Math.max(0, Math.round(score));
+      document.getElementById('final-score').textContent = finalScore;
+      document.getElementById('final-solved').textContent = `${solvedCount}/${PUZZLES.length}`;
+      document.getElementById('final-skipped').textContent = skippedCount;
+      document.getElementById('final-best-streak').textContent = bestStreak;
+
+      let emoji = "🌟";
+      let rank = "Explorador Lógico";
+      let iq = 98 + Math.min(45, Math.round(solvedCount * 3.5));
+      let desc = "¡Buen comienzo! Con un poco más de práctica dominarás todos los acertijos.";
+
+      if (solvedCount >= 11 && finalScore >= 1600) {
+        emoji = "👑";
+        rank = "Genio Supremo";
+        iq = 142;
+        desc = "¡Increíble! Tu razonamiento lógico y lateral está en otro nivel.";
+        launchConfetti();
+      } else if (solvedCount >= 8) {
+        emoji = "🚀";
+        rank = "Mente Brillante";
+        iq = 128;
+        desc = "¡Fantástico trabajo! Superaste la gran mayoría de los desafíos de ingenio.";
+        launchConfetti();
+      } else if (solvedCount >= 5) {
+        emoji = "🧠";
+        rank = "Estratega Astuto";
+        iq = 114;
+        desc = "¡Muy bien! Demuestras gran agilidad mental y creatividad.";
+      }
+
+      document.getElementById('final-emoji').textContent = emoji;
+      document.getElementById('final-rank-title').textContent = rank;
+      document.getElementById('final-iq-badge').textContent = `IQ Estimado (diversión): ${iq}`;
+      document.getElementById('final-rank-desc').textContent = desc;
+    }
+
+    // =========================================================================
+    // SISTEMA DE CONFETI LIGERO EN CANVAS
+    // =========================================================================
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let confettiParticles = [];
+    let animationId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function launchConfetti() {
+      const colors = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#f43f5e'];
+      for (let i = 0; i < 90; i++) {
+        confettiParticles.push({
+          x: window.innerWidth / 2,
+          y: window.innerHeight / 2 - 40,
+          w: Math.random() * 10 + 5,
+          h: Math.random() * 6 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vx: (Math.random() - 0.5) * 16,
+          vy: (Math.random() - 1) * 14 - 4,
+          rot: Math.random() * 360,
+          rotSpeed: (Math.random() - 0.5) * 10,
+          alpha: 1
+        });
+      }
+      if (!animationId) animateConfetti();
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiParticles.forEach((p, idx) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.35; // gravedad
+        p.rot += p.rotSpeed;
+        p.alpha -= 0.012;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+
+        if (p.alpha <= 0 || p.y > canvas.height) {
+          confettiParticles.splice(idx, 1);
+        }
+      });
+
+      if (confettiParticles.length > 0) {
+        animationId = requestAnimationFrame(animateConfetti);
+      } else {
+        animationId = null;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+  </script>
+</body>
+</html>
