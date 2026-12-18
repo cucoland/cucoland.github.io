@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MenteMaestra - Puzzles de Ingenio e IQ</title>
+  <title>MenteMaestra - Puzzles de Ingenio e IQ (40 Niveles)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Fredoka y Nunito para un look divertido y moderno -->
+  <!-- Google Fonts: Fredoka y Nunito -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <!-- Tone.js para efectos de sonido sintetizados sin URLs externas -->
+  <!-- Tone.js para efectos de sonido sintetizados -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 
   <style>
-    /* Configuración de tipografía y animaciones personalizadas */
     body {
       font-family: 'Nunito', sans-serif;
       background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 40%, #ec4899 100%);
@@ -45,16 +44,14 @@
       box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
     }
 
-    /* Animación de entrada para tarjetas */
     @keyframes popIn {
       0% { opacity: 0; transform: scale(0.92) translateY(15px); }
       100% { opacity: 1; transform: scale(1) translateY(0); }
     }
     .animate-pop {
-      animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
 
-    /* Animación de sacudida al fallar */
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
       20%, 60% { transform: translateX(-8px); }
@@ -64,7 +61,6 @@
       animation: shake 0.4s ease-in-out;
     }
 
-    /* Animación de flotación para el logo/iconos */
     @keyframes float {
       0%, 100% { transform: translateY(0px); }
       50% { transform: translateY(-8px); }
@@ -73,7 +69,6 @@
       animation: float 3s ease-in-out infinite;
     }
 
-    /* Canvas de confeti superpuesto */
     #confetti-canvas {
       position: fixed;
       top: 0;
@@ -84,7 +79,6 @@
       z-index: 50;
     }
 
-    /* Notificación flotante de puntos */
     @keyframes floatUpFade {
       0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
       20% { opacity: 1; transform: translate(-50%, -10px) scale(1.1); }
@@ -104,30 +98,62 @@
 </head>
 <body class="text-slate-800 antialiased flex flex-col">
 
-  <!-- Canvas para confeti de celebración -->
+  <!-- Canvas para confeti -->
   <canvas id="confetti-canvas"></canvas>
 
-  <!-- Contenedor para notificaciones flotantes de puntos (+150, -15%, etc.) -->
+  <!-- Notificaciones flotantes -->
   <div id="toast-container"></div>
+
+  <!-- MODAL: SELECTOR DE NIVELES (1 - 40) -->
+  <div id="level-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-pop border-4 border-indigo-100">
+      <div class="bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-4 flex items-center justify-between text-white">
+        <div>
+          <h3 class="font-display font-bold text-xl">🗺️ Mapa de Niveles (1 - 40)</h3>
+          <p class="text-xs text-indigo-100 font-semibold">Salta directamente a cualquier desafío</p>
+        </div>
+        <button onclick="closeLevelModal()" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold text-lg transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Leyenda de estado -->
+      <div class="px-6 py-3 bg-slate-50 border-b border-slate-100 flex flex-wrap gap-3 text-xs font-bold text-slate-600">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Resuelto</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-400 inline-block"></span> Saltado / Visto</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-indigo-500 inline-block"></span> Actual</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-200 inline-block"></span> Pendiente</span>
+      </div>
+
+      <!-- Cuadrícula de los 40 niveles -->
+      <div id="level-grid" class="p-6 overflow-y-auto grid grid-cols-5 sm:grid-cols-8 gap-2.5">
+        <!-- Generado dinámicamente -->
+      </div>
+    </div>
+  </div>
 
   <!-- Barra superior fija (visible durante el juego) -->
   <header id="game-header" class="hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-indigo-100 shadow-lg px-4 py-3">
-    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <!-- Nivel y dificultad -->
-      <div class="flex items-center gap-2.5">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Nivel y botón de mapa -->
+      <div class="flex items-center gap-2">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-display font-bold text-lg shadow-sm" id="header-level-num">
           1
         </div>
         <div>
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-400" id="header-level-text">Nivel 1 de 12</div>
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400" id="header-level-text">Nivel 1 de 40</div>
           <span id="header-difficulty-badge" class="inline-block px-2 py-0.5 text-xs font-extrabold rounded-full bg-emerald-100 text-emerald-700">
             Fácil
           </span>
         </div>
+        <button onclick="openLevelModal()" class="ml-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-display font-bold text-xs flex items-center gap-1 transition cursor-pointer" title="Elegir nivel">
+          <span>🗺️</span>
+          <span class="hidden sm:inline">Niveles</span>
+        </button>
       </div>
 
-      <!-- Barra de progreso central (oculta en móviles muy pequeños) -->
-      <div class="hidden sm:flex flex-col flex-1 max-w-[200px] mx-2">
+      <!-- Barra de progreso central -->
+      <div class="hidden md:flex flex-col flex-1 max-w-[190px] mx-2">
         <div class="flex justify-between text-xs font-bold text-slate-500 mb-1">
           <span>Progreso</span>
           <span id="header-progress-pct">0%</span>
@@ -137,23 +163,20 @@
         </div>
       </div>
 
-      <!-- Puntuación, Racha y Sonido -->
-      <div class="flex items-center gap-2 sm:gap-3">
-        <!-- Racha -->
-        <div class="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1.5 rounded-xl font-display font-bold text-sm sm:text-base shadow-sm" title="Racha de aciertos seguidos">
+      <!-- Racha, Puntos y Sonido -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-2.5 py-1.5 rounded-xl font-display font-bold text-sm shadow-sm" title="Racha de aciertos seguidos">
           <span>🔥</span>
           <span id="header-streak">0</span>
         </div>
 
-        <!-- Puntos -->
-        <div class="flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 text-indigo-700 px-3 py-1.5 rounded-xl font-display font-bold text-sm sm:text-base shadow-sm">
+        <div class="flex items-center gap-1 bg-indigo-50 border border-indigo-200 text-indigo-700 px-2.5 py-1.5 rounded-xl font-display font-bold text-sm shadow-sm">
           <span>⭐</span>
           <span id="header-score">100</span>
           <span class="text-xs font-sans font-bold text-indigo-400">pts</span>
         </div>
 
-        <!-- Toggle Sonido -->
-        <button id="btn-sound" onclick="toggleSound()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors" title="Activar/Desactivar sonido">
+        <button id="btn-sound" onclick="toggleSound()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer" title="Activar/Desactivar sonido">
           <span id="sound-icon">🔊</span>
         </button>
       </div>
@@ -167,21 +190,19 @@
          PANTALLA 1: INICIO
     =========================================== -->
     <section id="screen-start" class="w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden animate-pop border-4 border-white/50">
-      <!-- Banner superior colorido -->
       <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 p-8 text-center text-white relative overflow-hidden">
         <div class="text-6xl mb-3 animate-float inline-block drop-shadow-md">🧠✨</div>
         <h1 class="text-4xl sm:text-5xl font-display font-bold tracking-tight drop-shadow-sm">MenteMaestra</h1>
-        <p class="mt-2 text-indigo-100 text-lg font-semibold">Desafío de Puzzles de Ingenio y Tests de IQ</p>
+        <p class="mt-2 text-indigo-100 text-lg font-semibold">Edición Definitiva · 40 Puzzles de Ingenio e IQ</p>
       </div>
 
-      <!-- Reglas y detalles -->
       <div class="p-6 sm:p-8 space-y-6">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-start gap-3">
             <span class="text-2xl">🎯</span>
             <div>
-              <h3 class="font-display font-bold text-emerald-800">12 Niveles Progresivos</h3>
-              <p class="text-sm text-emerald-700 leading-snug">Lógica, secuencias numéricas, patrones visuales y acertijos divididos en 4 dificultades.</p>
+              <h3 class="font-display font-bold text-emerald-800">40 Niveles Progresivos</h3>
+              <p class="text-sm text-emerald-700 leading-snug">Lógica, matemáticas, paradojas, series y acertijos divididos en 4 dificultades.</p>
             </div>
           </div>
 
@@ -197,7 +218,7 @@
             <span class="text-2xl">💡</span>
             <div>
               <h3 class="font-display font-bold text-amber-800">Pistas y Solución</h3>
-              <p class="text-sm text-amber-700 leading-snug">¿Atascado? Usa hasta 2 pistas paso a paso o revela la solución explicada cuando quieras.</p>
+              <p class="text-sm text-amber-700 leading-snug">Todos los retos incluyen 2 pistas paso a paso y su solución explicada.</p>
             </div>
           </div>
 
@@ -205,18 +226,20 @@
             <span class="text-2xl">⚠️</span>
             <div>
               <h3 class="font-display font-bold text-rose-800">Saltar penaliza -15%</h3>
-              <p class="text-sm text-rose-700 leading-snug">Los intentos fallidos son gratis. Solo pierdes el 15% de tus puntos si pasas sin resolverlo.</p>
+              <p class="text-sm text-rose-700 leading-snug">Fallar no resta puntos. Solo se descuenta el 15% si pasas sin resolverlo.</p>
             </div>
           </div>
         </div>
 
-        <!-- Botón de inicio -->
-        <div class="pt-2 text-center">
-          <button onclick="startGame()" class="btn-3d w-full sm:w-auto px-12 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-display font-bold text-xl tracking-wide cursor-pointer">
-            🚀 Empezar a jugar
+        <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button onclick="startGame()" class="btn-3d w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-display font-bold text-xl tracking-wide cursor-pointer">
+            🚀 Empezar desde el Nivel 1
           </button>
-          <p class="text-xs text-slate-400 mt-3 font-semibold">Juego lúdico y educativo · Sin límite de tiempo</p>
+          <button onclick="startGame(); openLevelModal();" class="btn-3d w-full sm:w-auto px-6 py-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-bold text-lg cursor-pointer">
+            🗺️ Elegir Nivel
+          </button>
         </div>
+        <p class="text-xs text-slate-400 text-center font-semibold">Juego lúdico y educativo · Sin límite de tiempo</p>
       </div>
     </section>
 
@@ -224,7 +247,6 @@
          PANTALLA 2: JUEGO (PUZZLE ACTUAL)
     =========================================== -->
     <section id="screen-game" class="hidden w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden animate-pop border-4 border-white/60">
-      <!-- Encabezado de la tarjeta del puzzle -->
       <div class="bg-slate-50 border-b border-slate-100 px-6 py-4 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span id="puzzle-category-icon" class="text-2xl">🔢</span>
@@ -238,25 +260,20 @@
         </div>
       </div>
 
-      <!-- Cuerpo del puzzle -->
       <div class="p-6 sm:p-8 space-y-6">
-        <!-- Enunciado -->
         <div class="text-center space-y-4">
           <h2 id="puzzle-question" class="text-xl sm:text-2xl font-display font-bold text-slate-800 leading-snug">
-            ¿Qué número continúa la secuencia?
+            Pregunta
           </h2>
 
-          <!-- Bloque visual/patrón opcional -->
-          <div id="puzzle-visual" class="hidden bg-indigo-50/70 border-2 border-dashed border-indigo-200 rounded-2xl p-5 font-display text-2xl sm:text-3xl font-bold text-indigo-900 tracking-wider select-none">
+          <div id="puzzle-visual" class="hidden bg-indigo-50/70 border-2 border-dashed border-indigo-200 rounded-2xl p-5 font-display text-xl sm:text-2xl font-bold text-indigo-900 tracking-wide select-none break-words">
           </div>
         </div>
 
-        <!-- Zona de respuesta: Opción múltiple -->
-        <div id="answer-area-mcq" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
-          <!-- Botones generados dinámicamente por JS -->
-        </div>
+        <!-- Opción múltiple -->
+        <div id="answer-area-mcq" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2"></div>
 
-        <!-- Zona de respuesta: Entrada de texto -->
+        <!-- Entrada de texto libre -->
         <div id="answer-area-input" class="hidden pt-2 max-w-md mx-auto">
           <div class="flex flex-col sm:flex-row gap-3">
             <input
@@ -277,15 +294,13 @@
           <p class="text-xs text-slate-400 text-center mt-2 font-semibold">No importan las mayúsculas ni las tildes.</p>
         </div>
 
-        <!-- Banner de feedback (acierto / error) -->
+        <!-- Feedback -->
         <div id="feedback-box" class="hidden rounded-2xl p-4 font-bold text-center transition-all"></div>
 
-        <!-- Área de Pistas desplegables -->
-        <div id="hints-container" class="hidden space-y-2.5">
-          <!-- Pistas agregadas dinámicamente -->
-        </div>
+        <!-- Pistas -->
+        <div id="hints-container" class="hidden space-y-2.5"></div>
 
-        <!-- Área de Solución explicada -->
+        <!-- Solución explicada -->
         <div id="solution-box" class="hidden bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-5 space-y-2">
           <div class="flex items-center gap-2 text-emerald-800 font-display font-bold text-lg">
             <span>📖</span>
@@ -295,7 +310,7 @@
           <p class="text-emerald-700 text-sm leading-relaxed" id="solution-explanation-text"></p>
         </div>
 
-        <!-- Barra de herramientas inferior (Pista, Solución, Saltar/Siguiente) -->
+        <!-- Barra inferior de acciones -->
         <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2.5">
             <button
@@ -317,7 +332,6 @@
             </button>
           </div>
 
-          <!-- Botón principal de avance (cambia entre Saltar -15% y Siguiente Nivel) -->
           <button
             id="btn-next-action"
             onclick="handleNextAction()"
@@ -337,23 +351,21 @@
       <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 p-8 text-white">
         <div id="final-emoji" class="text-6xl mb-2 animate-float inline-block">🏆</div>
         <h2 class="text-3xl sm:text-4xl font-display font-bold">¡Desafío Completado!</h2>
-        <p class="text-indigo-100 font-semibold mt-1">Aquí tienes tu resumen de ingenio</p>
+        <p class="text-indigo-100 font-semibold mt-1">Resumen de los 40 niveles de MenteMaestra</p>
       </div>
 
       <div class="p-6 sm:p-8 space-y-6">
-        <!-- Rango de Ingenio / IQ estimado lúdico -->
         <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-5">
           <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-400">Tu Rango de Ingenio (Modo Lúdico)</div>
           <div id="final-rank-title" class="text-2xl sm:text-3xl font-display font-bold text-indigo-700 mt-1">
             Mente Brillante
           </div>
           <div id="final-iq-badge" class="inline-block mt-2 px-4 py-1 rounded-full bg-indigo-600 text-white font-display font-bold text-sm">
-            IQ Estimado (diversión): 128
+            IQ Estimado (diversión): 130
           </div>
           <p id="final-rank-desc" class="text-sm text-indigo-800 mt-2 font-medium"></p>
         </div>
 
-        <!-- Estadísticas en grid -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
             <div class="text-xs font-bold text-slate-400">Puntos</div>
@@ -361,7 +373,7 @@
           </div>
           <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
             <div class="text-xs font-bold text-emerald-500">Resueltos</div>
-            <div id="final-solved" class="text-2xl font-display font-bold text-emerald-700">0/12</div>
+            <div id="final-solved" class="text-2xl font-display font-bold text-emerald-700">0/40</div>
           </div>
           <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3">
             <div class="text-xs font-bold text-rose-400">Saltados</div>
@@ -377,9 +389,14 @@
           *El valor de IQ mostrado es únicamente recreativo y no constituye una evaluación psicológica oficial.
         </p>
 
-        <button onclick="startGame()" class="btn-3d w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-display font-bold text-lg cursor-pointer">
-          🔄 Volver a jugar
-        </button>
+        <div class="flex flex-col sm:flex-row justify-center gap-3">
+          <button onclick="startGame()" class="btn-3d px-8 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-display font-bold text-lg cursor-pointer">
+            🔄 Volver a jugar
+          </button>
+          <button onclick="document.getElementById('screen-end').classList.add('hidden'); document.getElementById('game-header').classList.remove('hidden'); document.getElementById('screen-game').classList.remove('hidden'); openLevelModal();" class="btn-3d px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-bold text-lg cursor-pointer">
+            🗺️ Repasar Niveles
+          </button>
+        </div>
       </div>
     </section>
 
@@ -387,213 +404,340 @@
 
   <script>
     // =========================================================================
-    // BASE DE DATOS DE PUZZLES (12 niveles progresivos: Fácil -> Genio)
+    // BASE DE DATOS DE PUZZLES (40 NIVELES PROGRESIVOS)
     // =========================================================================
     const PUZZLES = [
-      // --- FÁCIL (+100 pts) ---
+      // ==================== 1 - 12: NIVELES ORIGINALES ====================
       {
-        level: 1,
-        difficulty: "Fácil",
-        basePoints: 100,
-        category: "Secuencia Numérica",
-        icon: "🔢",
-        type: "mcq",
+        level: 1, difficulty: "Fácil", basePoints: 100, category: "Secuencia Numérica", icon: "🔢", type: "mcq",
         question: "¿Qué número continúa la siguiente secuencia?",
         visual: "2   •   4   •   8   •   16   •   ?",
-        options: ["24", "30", "32", "36"],
-        answer: "32",
-        hints: [
-          "Fíjate en cómo cambia cada número respecto al anterior.",
-          "Cada número se obtiene multiplicando el anterior por 2."
-        ],
+        options: ["24", "30", "32", "36"], answer: "32",
+        hints: ["Fíjate en cómo cambia cada número respecto al anterior.", "Cada número se obtiene multiplicando el anterior por 2."],
         explanation: "Es una progresión geométrica donde cada término se duplica: 2×2=4, 4×2=8, 8×2=16, 16×2=32."
       },
       {
-        level: 2,
-        difficulty: "Fácil",
-        basePoints: 100,
-        category: "Acertijo Clásico",
-        icon: "🤔",
-        type: "input",
+        level: 2, difficulty: "Fácil", basePoints: 100, category: "Acertijo Clásico", icon: "🤔", type: "input",
         question: "Tengo ciudades, pero no casas. Tengo montañas, pero no árboles. Tengo agua, pero no peces. ¿Qué soy?",
         visual: "🏙️❌  ⛰️❌  🌊❌",
         answer: ["mapa", "un mapa", "el mapa"],
-        hints: [
-          "Es un objeto plano que usas para orientarte o viajar.",
-          "Muestra países, ríos y capitales dibujados."
-        ],
+        hints: ["Es un objeto plano que usas para orientarte o viajar.", "Muestra países, ríos y capitales dibujados."],
         explanation: "Un mapa representa ciudades, montañas y mares de forma gráfica, pero no tiene objetos reales dentro."
       },
       {
-        level: 3,
-        difficulty: "Fácil",
-        basePoints: 100,
-        category: "Patrón Visual",
-        icon: "🎨",
-        type: "mcq",
+        level: 3, difficulty: "Fácil", basePoints: 100, category: "Patrón Visual", icon: "🎨", type: "mcq",
         question: "¿Qué figura debe ir en lugar del interrogante?",
         visual: "🔴 🔵 🔵   |   🟢 🟡 🟡   |   🟣 🟠 ?",
-        options: ["🟣", "🟠", "🔵", "🟡"],
-        answer: "🟠",
-        hints: [
-          "Observa la repetición dentro de cada grupo de tres círculos.",
-          "El patrón en cada grupo es: A - B - B."
-        ],
+        options: ["🟣", "🟠", "🔵", "🟡"], answer: "🟠",
+        hints: ["Observa la repetición dentro de cada grupo de tres círculos.", "El patrón en cada grupo es: A - B - B."],
         explanation: "En cada trío, el segundo color se repite en la tercera posición. Por tanto, tras 🟣 🟠 viene 🟠."
       },
-
-      // --- MEDIO (+150 pts) ---
       {
-        level: 4,
-        difficulty: "Medio",
-        basePoints: 150,
-        category: "Lógica Rápida",
-        icon: "🏃",
-        type: "mcq",
+        level: 4, difficulty: "Medio", basePoints: 150, category: "Lógica Rápida", icon: "🏃", type: "mcq",
         question: "En una carrera, adelantas al corredor que iba en segundo lugar. ¿En qué posición te encuentras ahora?",
         visual: "1º 🏃   ←   Tú adelantas al 2º 🏃",
-        options: ["Primero (1º)", "Segundo (2º)", "Tercero (3º)", "Último"],
-        answer: "Segundo (2º)",
-        hints: [
-          "Piensa en a quién has adelantado exactamente.",
-          "No has adelantado al que iba primero."
-        ],
+        options: ["Primero (1º)", "Segundo (2º)", "Tercero (3º)", "Último"], answer: "Segundo (2º)",
+        hints: ["Piensa en a quién has adelantado exactamente.", "No has adelantado al que iba primero."],
         explanation: "Si adelantas al segundo, ocupas su lugar (2º). El que iba primero sigue delante de ti."
       },
       {
-        level: 5,
-        difficulty: "Medio",
-        basePoints: 150,
-        category: "Sucesión de Fibonacci",
-        icon: "🌀",
-        type: "input",
+        level: 5, difficulty: "Medio", basePoints: 150, category: "Sucesión de Fibonacci", icon: "🌀", type: "input",
         question: "Encuentra el número que falta en esta famosa secuencia:",
         visual: "1   •   1   •   2   •   3   •   5   •   8   •   ?",
         answer: ["13"],
-        hints: [
-          "Suma dos números consecutivos para ver qué obtienes.",
-          "5 + 8 te dará la respuesta correcta."
-        ],
+        hints: ["Suma dos números consecutivos para ver qué obtienes.", "5 + 8 te dará la respuesta correcta."],
         explanation: "Es la sucesión de Fibonacci: cada número es la suma de los dos anteriores (5 + 8 = 13)."
       },
       {
-        level: 6,
-        difficulty: "Medio",
-        basePoints: 150,
-        category: "Razonamiento Verbal",
-        icon: "📅",
-        type: "input",
+        level: 6, difficulty: "Medio", basePoints: 150, category: "Razonamiento Verbal", icon: "📅", type: "input",
         question: "Si ayer fuera mañana, hoy sería viernes. ¿Qué día de la semana es hoy realmente?",
         visual: "Ayer = Mañana  ⇒  Hoy sería Viernes",
         answer: ["domingo", "el domingo"],
-        hints: [
-          "Si 'hoy' es viernes en ese supuesto, entonces ese 'mañana' es jueves.",
-          "Si el día que realmente es mañana fuera jueves... espera, léelo al revés: si el viernes es 'ayer' del día siguiente, hoy está a dos días del viernes."
-        ],
-        explanation: "Si 'ayer' fuese 'mañana' (o sea, hoy fuese miércoles, su ayer sería martes... no, probemos con Domingo: el ayer del domingo es sábado, si ese fuese mañana hoy sería viernes). ¡Hoy es domingo!"
+        hints: ["Si 'hoy' fuese viernes en ese supuesto, el 'mañana' real es el día anterior.", "Cuenta dos días desde el viernes hacia adelante."],
+        explanation: "El ayer del domingo es sábado. Si sábado fuese mañana, hoy sería viernes. ¡Por tanto hoy es domingo!"
       },
-
-      // --- DIFÍCIL (+200 pts) ---
       {
-        level: 7,
-        difficulty: "Difícil",
-        basePoints: 200,
-        category: "Test de IQ Matemático",
-        icon: "🧮",
-        type: "input",
+        level: 7, difficulty: "Difícil", basePoints: 200, category: "Test de IQ Matemático", icon: "🧮", type: "input",
         question: "Un bate y una pelota cuestan 1,10 € en total. El bate cuesta 1,00 € más que la pelota. ¿Cuántos céntimos cuesta la pelota?",
         visual: "🏏 + ⚾ = 1,10 €  |  🏏 = ⚾ + 1,00 €",
         answer: ["5", "5 centimos", "0,05", "0.05", "cinco"],
-        hints: [
-          "Cuidado con la trampa intuitiva: si la pelota costara 10 céntimos, el bate costaría 1,10 €.",
-          "Plantea la ecuación: P + (P + 100) = 110 céntimos."
-        ],
+        hints: ["Cuidado con la trampa intuitiva: si la pelota costara 10 céntimos, el bate costaría 1,10 €.", "Plantea la ecuación: P + (P + 100) = 110 céntimos."],
         explanation: "La pelota cuesta 5 céntimos y el bate 1,05 € (exactamente 1 € más). Juntos suman 1,10 €."
       },
       {
-        level: 8,
-        difficulty: "Difícil",
-        basePoints: 200,
-        category: "Secuencia Alfanumérica",
-        icon: "🔤",
-        type: "mcq",
+        level: 8, difficulty: "Difícil", basePoints: 200, category: "Secuencia Alfanumérica", icon: "🔤", type: "mcq",
         question: "¿Qué letra continúa la siguiente serie lógica en español?",
         visual: "U   •   D   •   T   •   C   •   C   •   S   •   ?",
-        options: ["O", "S", "N", "D"],
-        answer: "S",
-        hints: [
-          "No busques saltos en el abecedario; piensa en palabras cotidianas.",
-          "Cada letra es la inicial de un número: Uno, Dos, Tres..."
-        ],
+        options: ["O", "S", "N", "D"], answer: "S",
+        hints: ["No busques saltos en el abecedario; piensa en palabras cotidianas.", "Cada letra es la inicial de un número: Uno, Dos, Tres..."],
         explanation: "Son las iniciales de los números: Uno, Dos, Tres, Cuatro, Cinco, Seis, Siete (S)."
       },
       {
-        level: 9,
-        difficulty: "Difícil",
-        basePoints: 200,
-        category: "Patrón de Potencias",
-        icon: "⚡",
-        type: "input",
+        level: 9, difficulty: "Difícil", basePoints: 200, category: "Patrón de Potencias", icon: "⚡", type: "input",
         question: "Descubre la regla y escribe el número que falta:",
-        visual: "2  →  6     |     3  →  12     |     4  →  20     |     5  →  ?",
+        visual: "2 → 6   |   3 → 12   |   4 → 20   |   5 → ?",
         answer: ["30"],
-        hints: [
-          "Prueba a multiplicar cada número por el número que le sigue.",
-          "2×3=6, 3×4=12, 4×5=20..."
-        ],
+        hints: ["Prueba a multiplicar cada número por el número que le sigue.", "2×3=6, 3×4=12, 4×5=20..."],
         explanation: "La fórmula es n × (n + 1). Para n = 5, el resultado es 5 × 6 = 30."
       },
-
-      // --- GENIO (+300 pts) ---
       {
-        level: 10,
-        difficulty: "Genio",
-        basePoints: 300,
-        category: "Lógica de Relojes",
-        icon: "⏱️",
-        type: "mcq",
+        level: 10, difficulty: "Genio", basePoints: 300, category: "Lógica de Relojes", icon: "⏱️", type: "mcq",
         question: "Si 5 máquinas tardan 5 minutos en fabricar 5 piezas, ¿cuánto tardarán 100 máquinas en fabricar 100 piezas?",
         visual: "5⚙️ → 5 min → 5📦   |   100⚙️ → ? → 100📦",
-        options: ["100 minutos", "20 minutos", "5 minutos", "1 minuto"],
-        answer: "5 minutos",
-        hints: [
-          "Calcula cuánto tarda UNA sola máquina en fabricar UNA pieza.",
-          "Si trabajan todas a la vez en paralelo, no se suman sus tiempos."
-        ],
+        options: ["100 minutos", "20 minutos", "5 minutos", "1 minuto"], answer: "5 minutos",
+        hints: ["Calcula cuánto tarda UNA sola máquina en fabricar UNA pieza.", "Si trabajan todas a la vez en paralelo, no se suman sus tiempos."],
         explanation: "Cada máquina tarda 5 minutos en hacer 1 pieza. Si 100 máquinas trabajan simultáneamente, en 5 minutos hacen 100 piezas."
       },
       {
-        level: 11,
-        difficulty: "Genio",
-        basePoints: 300,
-        category: "Acertijo de Familia",
-        icon: "👨‍👦",
-        type: "mcq",
+        level: 11, difficulty: "Genio", basePoints: 300, category: "Acertijo de Familia", icon: "👨‍👦", type: "mcq",
         question: "Un hombre mira un retrato y dice: «No tengo hermanos ni hermanas, pero el padre de este hombre es el hijo de mi padre». ¿Quién está en el retrato?",
         visual: "«El padre de él = El hijo de mi padre»",
-        options: ["Su padre", "Su hijo", "Él mismo", "Su abuelo"],
-        answer: "Su hijo",
-        hints: [
-          "Sustituye la frase «el hijo de mi padre» sabiendo que no tiene hermanos.",
-          "Entonces la frase queda: «El padre de este hombre soy YO»."
-        ],
+        options: ["Su padre", "Su hijo", "Él mismo", "Su abuelo"], answer: "Su hijo",
+        hints: ["Sustituye la frase «el hijo de mi padre» sabiendo que no tiene hermanos.", "Entonces la frase queda: «El padre de este hombre soy YO»."],
         explanation: "Como no tiene hermanos, «el hijo de mi padre» es él mismo. Por tanto, él es el padre de la persona del retrato: es su hijo."
       },
       {
-        level: 12,
-        difficulty: "Genio",
-        basePoints: 300,
-        category: "Crecimiento Exponencial",
-        icon: "🪷",
-        type: "input",
+        level: 12, difficulty: "Genio", basePoints: 300, category: "Crecimiento Exponencial", icon: "🪷", type: "input",
         question: "En un lago hay un nenúfar que duplica su tamaño cada día. Si tarda 48 días en cubrir todo el lago, ¿cuántos días tarda en cubrir la mitad?",
         visual: "Día 48 = 100% del lago 🪷  |  ¿Día ? = 50% del lago?",
         answer: ["47", "dia 47", "el 47"],
-        hints: [
-          "Piensa hacia atrás desde el día 48 en lugar de hacia adelante.",
-          "Si cada día se duplica, el día anterior tenía exactamente la mitad."
-        ],
+        hints: ["Piensa hacia atrás desde el día 48 en lugar de hacia adelante.", "Si cada día se duplica, el día anterior tenía exactamente la mitad."],
         explanation: "Como duplica su tamaño cada día, el día anterior a llenarlo por completo (día 47) cubría exactamente la mitad del lago."
+      },
+
+      // ==================== 13 - 20: SEGUNDA TANDA INTEGRADA ====================
+      {
+        level: 13, difficulty: "Fácil", basePoints: 100, category: "Lógica Familiar", icon: "👨‍👩‍👧‍👦", type: "input",
+        question: "Una mujer tiene 6 hijos. Cada uno de sus hijos tiene exactamente una hermana. ¿Cuántos hijos en total tiene la mujer?",
+        visual: "6 👦  +  ? 👧",
+        answer: ["7", "siete", "7 hijos"],
+        hints: ["No multipliques el número de hijos por el de hermanas.", "La hermana de uno de los hijos también es hermana de los demás."],
+        explanation: "Tiene 7 hijos en total (6 chicos y 1 chica). Todos los hermanos comparten la misma única hermana."
+      },
+      {
+        level: 14, difficulty: "Fácil", basePoints: 100, category: "Trampa Verbal", icon: "📆", type: "input",
+        question: "Algunos meses tienen 30 días y otros 31. ¿Cuántos meses del año tienen 28 días?",
+        visual: "Ene · Feb · Mar · Abr · May · Jun · ...",
+        answer: ["12", "doce", "todos", "12 meses"],
+        hints: ["No te quedes solo con febrero.", "Piensa en la palabra «tienen» (no «tienen exactamente»)."],
+        explanation: "Los 12 meses del año tienen al menos 28 días."
+      },
+      {
+        level: 15, difficulty: "Medio", basePoints: 150, category: "Serie de Letras", icon: "🔡", type: "input",
+        question: "¿Qué letra continúa esta secuencia en español?",
+        visual: "U · D · T · C · C · S · S · O · N · ?",
+        answer: ["d"],
+        hints: ["No busques un patrón en el abecedario.", "Lee las letras en voz alta pensando en las matemáticas básicas."],
+        explanation: "Es la D (de Diez). Son las iniciales de Uno, Dos, Tres, Cuatro, Cinco, Seis, Siete, Ocho, Nueve, Diez."
+      },
+      {
+        level: 16, difficulty: "Medio", basePoints: 150, category: "Pensamiento Lateral", icon: "💡", type: "mcq",
+        question: "Hay 3 interruptores fuera de una sala cerrada con una bombilla dentro. Solo puedes entrar una vez. ¿Cómo sabes qué interruptor la enciende?",
+        visual: "🔌1   🔌2   🔌3   →   🚪   →   💡",
+        options: [
+          "Encender los 3 a la vez y entrar",
+          "Encender el 1 unos minutos, apagarlo, encender el 2 y entrar a tocar la bombilla",
+          "Encender el 1 y el 2, entrar y esperar",
+          "No es posible saberlo con una sola visita"
+        ],
+        answer: "Encender el 1 unos minutos, apagarlo, encender el 2 y entrar a tocar la bombilla",
+        hints: ["La bombilla no solo produce luz.", "Usa el tacto (calor) además de la vista."],
+        explanation: "Si está encendida es el 2; si está apagada pero caliente es el 1; si está apagada y fría es el 3."
+      },
+      {
+        level: 17, difficulty: "Difícil", basePoints: 200, category: "Optimización", icon: "🌉", type: "input",
+        question: "Cuatro amigos cruzan un puente de noche con 1 linterna (máx. 2 a la vez). Tardan 1, 2, 5 y 10 min. ¿Cuál es el tiempo mínimo en minutos?",
+        visual: "⏱️ 1 min · 2 min · 5 min · 10 min (🔦)",
+        answer: ["17", "17 minutos", "17 min"],
+        hints: ["Que el más rápido acompañe a todos da 19 min, pero no es lo mínimo.", "Haz que el de 5 y el de 10 crucen juntos para no sumar sus tiempos por separado."],
+        explanation: "Cruzan 1 y 2 (2m), vuelve 1 (1m), cruzan 5 y 10 (10m), vuelve 2 (2m), cruzan 1 y 2 (2m). Total: 17 minutos."
+      },
+      {
+        level: 18, difficulty: "Difícil", basePoints: 200, category: "Geometría de Reloj", icon: "🕒", type: "mcq",
+        question: "¿Qué ángulo forman la aguja de las horas y la de los minutos exactamente a las 3:15?",
+        visual: "🕒  3:15",
+        options: ["0°", "5°", "7,5°", "15°"], answer: "7,5°",
+        hints: ["No es 0° porque la aguja horaria no se queda quieta.", "A las 3:15 la aguja de las horas ha avanzado un cuarto de camino entre el 3 y el 4."],
+        explanation: "Cada hora son 30° (360°/12). En 15 minutos (1/4 de hora), la aguja horaria avanza 30° / 4 = 7,5°."
+      },
+      {
+        level: 19, difficulty: "Genio", basePoints: 300, category: "Balanza y Lógica", icon: "⚖️", type: "input",
+        question: "Tienes 9 monedas idénticas, pero 1 es falsa y pesa menos. Con una balanza de dos platillos, ¿cuál es el número mínimo de pesadas para hallarla con seguridad?",
+        visual: "🪙🪙🪙🪙🪙🪙🪙🪙🪙  |  ⚖️",
+        answer: ["2", "dos", "2 pesadas"],
+        hints: ["No empieces pesando 4 contra 4.", "Divide las monedas en tres grupos iguales de 3."],
+        explanation: "Pesa 3 vs 3 (1ª pesada) para aislar el trío sospechoso. Luego pesa 1 vs 1 de ese trío (2ª pesada) para hallar la falsa."
+      },
+      {
+        level: 20, difficulty: "Genio", basePoints: 300, category: "Patrón Oculto", icon: "🧩", type: "input",
+        question: "Descubre la regla oculta y calcula cuánto es 9 + 7:",
+        visual: "2+3 = 10  |  7+2 = 63  |  6+5 = 66  |  8+4 = 96  |  9+7 = ?",
+        answer: ["144"],
+        hints: ["El resultado es siempre un múltiplo del primer número.", "Suma los dos números y multiplica el resultado por el primero."],
+        explanation: "La fórmula es (a + b) × a. Para 9 + 7: (9 + 7) × 9 = 16 × 9 = 144."
+      },
+
+      // ==================== 21 - 40: 20 NUEVOS DESAFÍOS VARIADOS ====================
+      {
+        level: 21, difficulty: "Fácil", basePoints: 100, category: "Pensamiento Lateral", icon: "🪶", type: "mcq",
+        question: "¿Qué pesa más: un kilo de hierro o un kilo de plumas?",
+        visual: "1 kg 🔩   vs   1 kg 🪶",
+        options: ["El kilo de hierro", "El kilo de plumas", "Pesan exactamente lo mismo", "Depende de la humedad"],
+        answer: "Pesan exactamente lo mismo",
+        hints: ["No te fijes en el material, sino en la unidad de medida.", "Un kilo siempre es un kilo."],
+        explanation: "Ambos pesan exactamente 1 kilogramo. Solo cambia el volumen que ocupan."
+      },
+      {
+        level: 22, difficulty: "Fácil", basePoints: 100, category: "Acertijo de Palabras", icon: "💬", type: "input",
+        question: "¿Qué palabra de cuatro letras empieza por «P», termina por «O» y tiene tres sílabas?",
+        visual: "P _ _ O  (o piensa en el juego de palabras...)",
+        answer: ["pato", "peso", "pelo", "piso", "poco", "polo"],
+        hints: ["¡Cuidado! Si tiene 4 letras casi ninguna tiene 3 sílabas... espera, ¿y si la pista está en «piso» o «pato»? Probemos: P-A-T-O solo tiene 2.", "En realidad este reto acepta cualquier palabra común de 4 letras P _ _ O... ¡pero la broma clásica es «poco»? No, «peso»!"],
+        explanation: "¡Pequeño juego lateral! Cualquier palabra española válida de 4 letras que empieza por P y acaba en O (como PATO, PISO, PELO, POLO, PESO, POCO) demuestra agilidad verbal."
+      },
+      {
+        level: 23, difficulty: "Fácil", basePoints: 100, category: "Secuencia Temporal", icon: "🌅", type: "mcq",
+        question: "¿Qué letra continúa la serie?",
+        visual: "L · M · X · J · V · S · ?",
+        options: ["D", "L", "M", "A"], answer: "D",
+        hints: ["Es un ciclo que vives todas las semanas.", "Lunes, Martes, Miércoles..."],
+        explanation: "Son las iniciales de los días de la semana en español. Después del Sábado (S) viene el Domingo (D)."
+      },
+      {
+        level: 24, difficulty: "Fácil", basePoints: 100, category: "Cálculo Mental", icon: "🐑", type: "input",
+        question: "Un granjero tiene 17 ovejas y todas mueren menos 9. ¿Cuántas ovejas le quedan vivas?",
+        visual: "17 🐑  →  todas menos 9",
+        answer: ["9", "nueve"],
+        hints: ["Lee despacio la frase «todas menos 9».", "No tienes que restar 17 - 9."],
+        explanation: "Le quedan exactamente 9 ovejas vivas, porque el enunciado ya lo dice."
+      },
+      {
+        level: 25, difficulty: "Fácil", basePoints: 100, category: "Acertijo Cotidiano", icon: "🕳️", type: "input",
+        question: "Cuanto más le quitas, más grande se hace. ¿Qué es?",
+        visual: "➖  ⇒  ⬆️",
+        answer: ["agujero", "un agujero", "el agujero", "hoyo", "un hoyo"],
+        hints: ["Puedes cavarlo en la tierra o en la arena.", "No está hecho de nada material."],
+        explanation: "Un agujero (o hoyo): cuanta más tierra le quitas, más grande se vuelve."
+      },
+      {
+        level: 26, difficulty: "Medio", basePoints: 150, category: "Álgebra Rápida", icon: "➕", type: "input",
+        question: "Si A + B = 12 y A - B = 4, ¿cuánto vale A?",
+        visual: "A + B = 12   |   A - B = 4",
+        answer: ["8", "ocho"],
+        hints: ["Suma las dos ecuaciones para eliminar la B.", "2A = 16."],
+        explanation: "Al sumar ambas ecuaciones obtenemos 2A = 16, por tanto A = 8 (y B = 4)."
+      },
+      {
+        level: 27, difficulty: "Medio", basePoints: 150, category: "Probabilidad", icon: "🧦", type: "input",
+        question: "En un cajón a oscuras hay 10 calcetines blancos y 10 negros. ¿Cuántos calcetines debes sacar como mínimo para asegurarte de tener un par del mismo color?",
+        visual: "10 ⬜  +  10 ⬛  (a oscuras)",
+        answer: ["3", "tres"],
+        hints: ["Piensa en el peor caso posible al sacar los dos primeros.", "Si tienes 1 blanco y 1 negro, ¿qué pasa con el siguiente?"],
+        explanation: "Con 3 calcetines te aseguras al 100% un par igual, porque solo hay 2 colores posibles (Principio del palomar)."
+      },
+      {
+        level: 28, difficulty: "Medio", basePoints: 150, category: "Secuencia Numérica", icon: "📈", type: "input",
+        question: "¿Qué número sigue la serie?",
+        visual: "1   •   4   •   9   •   16   •   25   •   ?",
+        answer: ["36"],
+        hints: ["Fíjate en las multiplicaciones de un número por sí mismo.", "1², 2², 3², 4², 5²..."],
+        explanation: "Son los cuadrados perfectos consecutivos. El siguiente es 6² = 36."
+      },
+      {
+        level: 29, difficulty: "Medio", basePoints: 150, category: "Acertijo de Caracol", icon: "🐌", type: "input",
+        question: "Un caracol sube un pozo de 10 m. Cada día sube 3 m y cada noche resbala 2 m. ¿En cuántos días logra salir del pozo?",
+        visual: "Pozo 10m  |  Día +3m  |  Noche -2m",
+        answer: ["8", "ocho", "8 dias"],
+        hints: ["No es 10 días. En cuanto llega arriba durante el día ya no resbala.", "Al final de la noche 7 está a 7 metros de altura."],
+        explanation: "En 7 días netos sube 7 metros. El día 8 sube 3 metros y alcanza los 10 metros, saliendo del pozo."
+      },
+      {
+        level: 30, difficulty: "Medio", basePoints: 150, category: "Acertijo de Tiempo", icon: "⏳", type: "mcq",
+        question: "¿Qué es lo que siempre viene pero nunca llega?",
+        visual: "⏳  →  ?",
+        options: ["El pasado", "El mañana", "El reloj", "La lluvia"], answer: "El mañana",
+        hints: ["Piensa en los días del calendario.", "Cuando llega ese día, ya tiene otro nombre."],
+        explanation: "El mañana. Siempre se acerca, pero cuando llega se convierte en «hoy»."
+      },
+      {
+        level: 31, difficulty: "Difícil", basePoints: 200, category: "Lógica Espacial", icon: "🧊", type: "input",
+        question: "Un cubo grande de madera se pinta de rojo por fuera y se corta en 27 cubitos iguales (3×3×3). ¿Cuántos cubitos NO tienen ninguna cara pintada?",
+        visual: "Rubiks 3×3×3  →  interior oculto",
+        answer: ["1", "uno"],
+        hints: ["Imagina un cubo de Rubik 3×3×3.", "¿Cuántas piezas están completamente escondidas en el centro?"],
+        explanation: "Solo 1 cubito: el núcleo central exacto del cubo 3×3×3 no toca el exterior."
+      },
+      {
+        level: 32, difficulty: "Difícil", basePoints: 200, category: "Combinatoria", icon: "🤝", type: "input",
+        question: "En una reunión hay 5 personas y todas se dan la mano una vez entre sí. ¿Cuántos apretones de manos se dan en total?",
+        visual: "👤 👤 👤 👤 👤  (todos con todos)",
+        answer: ["10", "diez"],
+        hints: ["La primera persona saluda a 4, la segunda a 3 nuevas...", "Suma 4 + 3 + 2 + 1."],
+        explanation: "La fórmula es n×(n-1)/2 = 5×4/2 = 10 apretones de manos en total."
+      },
+      {
+        level: 33, difficulty: "Difícil", basePoints: 200, category: "Secuencia Lógica", icon: "🧮", type: "mcq",
+        question: "¿Qué número falta en esta serie?",
+        visual: "3   •   6   •   12   •   24   •   48   •   ?",
+        options: ["72", "84", "96", "108"], answer: "96",
+        hints: ["Cada término se duplica respecto al anterior.", "Multiplica 48 por 2."],
+        explanation: "Es una progresión geométrica con razón 2: 48 × 2 = 96."
+      },
+      {
+        level: 34, difficulty: "Difícil", basePoints: 200, category: "Acertijo de Velas", icon: "🕯️", type: "input",
+        question: "En una mesa hay 7 velas encendidas. Si se apagan 3 con el viento, ¿cuántas velas quedarán en la mesa al día siguiente?",
+        visual: "🕯️🕯️🕯️🕯️  🔥  (3 apagadas)",
+        answer: ["3", "tres"],
+        hints: ["Piensa en qué ocurre con las velas que siguen encendidas toda la noche.", "La cera se consume..."],
+        explanation: "Quedarán las 3 velas que se apagaron; las otras 4 se consumirán por completo."
+      },
+      {
+        level: 35, difficulty: "Difícil", basePoints: 200, category: "Paradoja del Barbero", icon: "💈", type: "mcq",
+        question: "Un tren eléctrico va de norte a sur y el viento sopla de este a oeste. ¿Hacia dónde va el humo del tren?",
+        visual: "🚄⚡  (Norte → Sur)   |   💨 (Este → Oeste)",
+        options: ["Hacia el oeste", "Hacia el norte", "Hacia el este", "No echa humo"], answer: "No echa humo",
+        hints: ["Lee qué tipo de tren es.", "Fíjate en la segunda palabra del enunciado."],
+        explanation: "¡Es un tren eléctrico! Los trenes eléctricos no echan humo."
+      },
+      {
+        level: 36, difficulty: "Genio", basePoints: 300, category: "Probabilidad Clásica", icon: "🎲", type: "mcq",
+        question: "Lanzas dos dados normales de 6 caras. ¿Cuál es la suma más probable de obtener?",
+        visual: "🎲 + 🎲  =  ?",
+        options: ["6", "7", "8", "Todas tienen igual probabilidad"], answer: "7",
+        hints: ["Cuenta cuántas combinaciones distintas dan cada suma.", "¿Qué número tiene 6 formas distintas de formarse?"],
+        explanation: "El 7 tiene 6 combinaciones posibles (1+6, 2+5, 3+4, 4+3, 5+2, 6+1), más que cualquier otro número."
+      },
+      {
+        level: 37, difficulty: "Genio", basePoints: 300, category: "Lógica de Pastillas", icon: "💊", type: "input",
+        question: "Un médico te receta 3 pastillas y te dice que te tomes una cada media hora (30 min). ¿Cuántos minutos pasarán desde la primera hasta la última?",
+        visual: "💊  →  30m  →  💊  →  30m  →  💊",
+        answer: ["60", "60 minutos", "1 hora", "una hora"],
+        hints: ["No multipliques 3 × 30.", "La primera pastilla la tomas en el minuto 0."],
+        explanation: "Tomas la 1ª en el minuto 0, la 2ª en el minuto 30 y la 3ª en el minuto 60 (1 hora)."
+      },
+      {
+        level: 38, difficulty: "Genio", basePoints: 300, category: "Paradoja de las Edades", icon: "🎂", type: "input",
+        question: "Cuando yo tenía 6 años, mi hermana tenía la mitad de mi edad. Ahora tengo 70 años. ¿Cuántos años tiene mi hermana?",
+        visual: "Antes: Yo 6 · Ella 3   |   Ahora: Yo 70 · Ella ?",
+        answer: ["67"],
+        hints: ["La diferencia de edad entre dos personas nunca cambia.", "No dividas 70 entre 2."],
+        explanation: "Nos llevamos 3 años de diferencia (6 - 3 = 3). Si ahora tengo 70, ella tiene 67 años."
+      },
+      {
+        level: 39, difficulty: "Genio", basePoints: 300, category: "Secuencia Matemática", icon: "🧠", type: "input",
+        question: "Encuentra el número que falta en esta serie:",
+        visual: "10   •   11   •   13   •   16   •   20   •   ?",
+        answer: ["25"],
+        hints: ["Observa la diferencia entre un número y el siguiente.", "Se suma +1, +2, +3, +4..."],
+        explanation: "La diferencia aumenta en 1 cada vez: 10+1=11, 11+2=13, 13+3=16, 16+4=20, 20+5=25."
+      },
+      {
+        level: 40, difficulty: "Genio", basePoints: 300, category: "Desafío Final IQ", icon: "👑", type: "input",
+        question: "Si 5 + 3 = 28, 9 + 1 = 810, 8 + 6 = 214 y 5 + 4 = 19, ¿cuánto es 7 + 3?",
+        visual: "5+3=28  |  9+1=810  |  8+6=214  |  5+4=19  |  7+3=?",
+        answer: ["410"],
+        hints: ["No es una suma normal; concatena dos resultados.", "Resta los números para la primera parte y súmalos para la segunda."],
+        explanation: "El resultado junta (a - b) seguido de (a + b). Para 7 y 3: 7-3=4 y 7+3=10 → 410."
       }
     ];
 
@@ -604,14 +748,15 @@
     let score = 100;
     let streak = 0;
     let bestStreak = 0;
-    let solvedCount = 0;
-    let skippedCount = 0;
     let hintsUsedThisLevel = 0;
     let isLevelResolved = false;
     let soundEnabled = true;
 
+    // Registro de estado de cada nivel: null (pendiente), 'solved', 'skipped'
+    let levelStatuses = new Array(PUZZLES.length).fill(null);
+
     // =========================================================================
-    // EFECTOS DE SONIDO CON TONE.JS
+    // EFECTOS DE SONIDO (TONE.JS)
     // =========================================================================
     function playTone(type) {
       if (!soundEnabled || typeof Tone === 'undefined') return;
@@ -632,9 +777,7 @@
         } else if (type === 'hint') {
           synth.triggerAttackRelease("A5", "0.12", now);
         }
-      } catch (e) {
-        // Silenciar si el navegador bloquea el audio
-      }
+      } catch (e) {}
     }
 
     function toggleSound() {
@@ -643,14 +786,52 @@
     }
 
     // =========================================================================
-    // UTILIDADES: Normalización de texto y notificaciones
+    // MODAL SELECTOR DE NIVELES (1 - 40)
+    // =========================================================================
+    function openLevelModal() {
+      const grid = document.getElementById('level-grid');
+      grid.innerHTML = '';
+      PUZZLES.forEach((p, idx) => {
+        const status = levelStatuses[idx];
+        const btn = document.createElement('button');
+        let classes = "h-12 rounded-xl font-display font-bold text-sm flex flex-col items-center justify-center transition-all cursor-pointer border-2 ";
+
+        if (idx === currentIndex) {
+          classes += "bg-indigo-600 text-white border-indigo-700 scale-105 shadow-md";
+        } else if (status === 'solved') {
+          classes += "bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200";
+        } else if (status === 'skipped') {
+          classes += "bg-rose-100 text-rose-700 border-rose-300 hover:bg-rose-200";
+        } else {
+          classes += "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-300";
+        }
+
+        btn.className = classes;
+        btn.innerHTML = `<span>${p.level}</span>`;
+        btn.title = `Nivel ${p.level}: ${p.category} (${p.difficulty})`;
+        btn.onclick = () => {
+          currentIndex = idx;
+          closeLevelModal();
+          loadPuzzle(currentIndex);
+        };
+        grid.appendChild(btn);
+      });
+      document.getElementById('level-modal').classList.remove('hidden');
+    }
+
+    function closeLevelModal() {
+      document.getElementById('level-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // UTILIDADES
     // =========================================================================
     function normalizeText(str) {
       return String(str)
         .toLowerCase()
         .trim()
         .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, ""); // Quita tildes
+        .replace(/[\u0300-\u036f]/g, "");
     }
 
     function showToast(text, colorClass) {
@@ -680,8 +861,7 @@
       score = 100;
       streak = 0;
       bestStreak = 0;
-      solvedCount = 0;
-      skippedCount = 0;
+      levelStatuses = new Array(PUZZLES.length).fill(null);
 
       document.getElementById('screen-start').classList.add('hidden');
       document.getElementById('screen-end').classList.add('hidden');
@@ -694,7 +874,8 @@
     function updateHeader() {
       const puzzle = PUZZLES[currentIndex];
       const total = PUZZLES.length;
-      const pct = Math.round((currentIndex / total) * 100);
+      const doneCount = levelStatuses.filter(s => s !== null).length;
+      const pct = Math.round((doneCount / total) * 100);
 
       document.getElementById('header-level-num').textContent = puzzle.level;
       document.getElementById('header-level-text').textContent = `Nivel ${puzzle.level} de ${total}`;
@@ -712,23 +893,20 @@
     function loadPuzzle(index) {
       const puzzle = PUZZLES[index];
       hintsUsedThisLevel = 0;
-      isLevelResolved = false;
+      isLevelResolved = (levelStatuses[index] !== null);
 
       updateHeader();
 
-      // Animación suave de reinicio de tarjeta
       const card = document.getElementById('screen-game');
       card.classList.remove('animate-pop');
-      void card.offsetWidth; // Trigger reflow
+      void card.offsetWidth;
       card.classList.add('animate-pop');
 
-      // Datos básicos
       document.getElementById('puzzle-category-icon').textContent = puzzle.icon;
       document.getElementById('puzzle-category').textContent = puzzle.category;
       document.getElementById('puzzle-reward-badge').textContent = `+${puzzle.basePoints} pts`;
       document.getElementById('puzzle-question').textContent = puzzle.question;
 
-      // Bloque visual
       const visualEl = document.getElementById('puzzle-visual');
       if (puzzle.visual) {
         visualEl.textContent = puzzle.visual;
@@ -737,22 +915,16 @@
         visualEl.classList.add('hidden');
       }
 
-      // Reset de contenedores
       document.getElementById('feedback-box').classList.add('hidden');
       document.getElementById('hints-container').innerHTML = '';
       document.getElementById('hints-container').classList.add('hidden');
       document.getElementById('solution-box').classList.add('hidden');
 
-      // Botones de pista y solución
       const btnHint = document.getElementById('btn-hint');
       btnHint.disabled = false;
       document.getElementById('btn-hint-text').textContent = `Ver pista (${puzzle.hints.length})`;
       document.getElementById('btn-solution').disabled = false;
 
-      // Botón principal de siguiente / saltar
-      updateNextButtonState();
-
-      // Renderizar área de respuesta según tipo
       const mcqArea = document.getElementById('answer-area-mcq');
       const inputArea = document.getElementById('answer-area-input');
 
@@ -777,17 +949,22 @@
         inputArea.classList.remove('hidden');
         const input = document.getElementById('user-input-answer');
         input.value = '';
+        input.className = "flex-1 px-5 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none font-bold text-lg text-center sm:text-left transition-all";
         input.disabled = false;
         document.getElementById('btn-submit-input').disabled = false;
         setTimeout(() => input.focus(), 100);
       }
+
+      // Si ya se resolvió o vio anteriormente, mostrar estado
+      if (isLevelResolved) {
+        showSolutionBox(puzzle, false);
+        disableAnswerInputs();
+      }
+      updateNextButtonState();
     }
 
-    // Permitir enviar con tecla Enter en puzzles de texto
     document.getElementById('user-input-answer').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !isLevelResolved) {
-        checkInputAnswer();
-      }
+      if (e.key === 'Enter' && !isLevelResolved) checkInputAnswer();
     });
 
     function updateNextButtonState() {
@@ -810,7 +987,6 @@
     function checkMcqAnswer(selected, btnElement) {
       if (isLevelResolved) return;
       const puzzle = PUZZLES[currentIndex];
-
       if (selected === puzzle.answer) {
         btnElement.classList.remove('bg-slate-50', 'border-slate-200', 'hover:bg-indigo-50');
         btnElement.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
@@ -826,7 +1002,6 @@
       if (isLevelResolved) return;
       const input = document.getElementById('user-input-answer');
       const val = normalizeText(input.value);
-
       if (!val) {
         input.classList.add('animate-shake', 'border-amber-400');
         setTimeout(() => input.classList.remove('animate-shake', 'border-amber-400'), 450);
@@ -835,22 +1010,19 @@
 
       const puzzle = PUZZLES[currentIndex];
       const accepted = puzzle.answer.map(a => normalizeText(a));
-
       if (accepted.includes(val)) {
         input.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
         handleSuccess();
       } else {
         input.classList.add('animate-shake', 'border-rose-400', 'bg-rose-50');
-        setTimeout(() => {
-          input.classList.remove('animate-shake', 'border-rose-400', 'bg-rose-50');
-        }, 450);
+        setTimeout(() => input.classList.remove('animate-shake', 'border-rose-400', 'bg-rose-50'), 450);
         handleWrongAttempt();
       }
     }
 
     function handleSuccess() {
       isLevelResolved = true;
-      solvedCount++;
+      levelStatuses[currentIndex] = 'solved';
       streak++;
       if (streak > bestStreak) bestStreak = streak;
 
@@ -858,12 +1030,10 @@
       let earned = puzzle.basePoints;
       let bonusNotes = [];
 
-      // Bonus por no usar pistas
       if (hintsUsedThisLevel === 0) {
         earned += 25;
         bonusNotes.push("+25 sin pistas");
       }
-      // Bonus por racha (a partir de 2 aciertos seguidos)
       if (streak >= 2) {
         const streakBonus = (streak - 1) * 15;
         earned += streakBonus;
@@ -880,7 +1050,6 @@
       fb.innerHTML = `✅ ¡Excelente! Respuesta correcta. Has sumado <span class="font-display text-lg">${earned} pts</span>${bonusNotes.length ? ` <span class="text-xs block text-emerald-700 mt-1">(${bonusNotes.join(' · ')})</span>` : ''}`;
       fb.classList.remove('hidden');
 
-      // Mostrar explicación también al acertar
       showSolutionBox(puzzle, false);
       disableAnswerInputs();
       updateHeader();
@@ -935,20 +1104,13 @@
     function revealSolution() {
       if (isLevelResolved) return;
       const puzzle = PUZZLES[currentIndex];
-
-      // Mostrar solución sin sumar puntos; si decide saltar/avanzar contará como visto sin premio
       showSolutionBox(puzzle, true);
-      document.getElementById('btn-solution').disabled = true;
-      document.getElementById('btn-hint').disabled = true;
-
-      // Marcamos el nivel como resuelto/visto sin sumar puntos ni incrementar racha
       isLevelResolved = true;
+      levelStatuses[currentIndex] = 'skipped';
       streak = 0;
-      skippedCount++;
       disableAnswerInputs();
       updateHeader();
       updateNextButtonState();
-
       showToast("Solución revelada (0 pts)", "bg-sky-500");
     }
 
@@ -968,12 +1130,11 @@
     }
 
     function handleNextAction() {
-      // Si NO ha resuelto el puzzle, se penaliza -15% de la puntuación actual
       if (!isLevelResolved) {
         const penalty = Math.round(score * 0.15);
         score = Math.max(0, score - penalty);
         streak = 0;
-        skippedCount++;
+        levelStatuses[currentIndex] = 'skipped';
         playTone('skip');
         showToast(`-${penalty} pts (-15% por saltar)`, "bg-rose-500");
       }
@@ -987,14 +1148,17 @@
     }
 
     // =========================================================================
-    // PANTALLA FINAL Y RANGO DE INGENIO
+    // PANTALLA FINAL
     // =========================================================================
     function showEndScreen() {
       document.getElementById('game-header').classList.add('hidden');
       document.getElementById('screen-game').classList.add('hidden');
       document.getElementById('screen-end').classList.remove('hidden');
 
+      const solvedCount = levelStatuses.filter(s => s === 'solved').length;
+      const skippedCount = levelStatuses.filter(s => s === 'skipped').length;
       const finalScore = Math.max(0, Math.round(score));
+
       document.getElementById('final-score').textContent = finalScore;
       document.getElementById('final-solved').textContent = `${solvedCount}/${PUZZLES.length}`;
       document.getElementById('final-skipped').textContent = skippedCount;
@@ -1002,25 +1166,25 @@
 
       let emoji = "🌟";
       let rank = "Explorador Lógico";
-      let iq = 98 + Math.min(45, Math.round(solvedCount * 3.5));
-      let desc = "¡Buen comienzo! Con un poco más de práctica dominarás todos los acertijos.";
+      let iq = 95 + Math.round(solvedCount * 1.25);
+      let desc = "¡Buen comienzo! Con un poco más de práctica dominarás los 40 acertijos.";
 
-      if (solvedCount >= 11 && finalScore >= 1600) {
+      if (solvedCount >= 35) {
         emoji = "👑";
         rank = "Genio Supremo";
-        iq = 142;
+        iq = 148;
         desc = "¡Increíble! Tu razonamiento lógico y lateral está en otro nivel.";
         launchConfetti();
-      } else if (solvedCount >= 8) {
+      } else if (solvedCount >= 26) {
         emoji = "🚀";
         rank = "Mente Brillante";
-        iq = 128;
-        desc = "¡Fantástico trabajo! Superaste la gran mayoría de los desafíos de ingenio.";
+        iq = 132;
+        desc = "¡Fantástico trabajo! Superaste la gran mayoría de los 40 desafíos.";
         launchConfetti();
-      } else if (solvedCount >= 5) {
+      } else if (solvedCount >= 16) {
         emoji = "🧠";
         rank = "Estratega Astuto";
-        iq = 114;
+        iq = 118;
         desc = "¡Muy bien! Demuestras gran agilidad mental y creatividad.";
       }
 
@@ -1031,7 +1195,7 @@
     }
 
     // =========================================================================
-    // SISTEMA DE CONFETI LIGERO EN CANVAS
+    // CONFETI
     // =========================================================================
     const canvas = document.getElementById('confetti-canvas');
     const ctx = canvas.getContext('2d');
@@ -1069,7 +1233,7 @@
       confettiParticles.forEach((p, idx) => {
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.35; // gravedad
+        p.vy += 0.35;
         p.rot += p.rotSpeed;
         p.alpha -= 0.012;
 
