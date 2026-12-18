@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PULSE: SYNC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #070914;
+            --primary: #00f3ff; /* Cyan */
+            --secondary: #ff007f; /* Magenta */
+            --accent: #ffd700; /* Dorado */
+            --glass-bg: rgba(15, 23, 42, 0.55);
+            --glass-border: rgba(255, 255, 255, 0.12);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: block;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .pointer-auto {
+            pointer-events: auto;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            border-radius: 1.5rem;
+        }
+
+        .neon-text-primary {
+            text-shadow: 0 0 15px var(--primary), 0 0 30px var(--primary);
+        }
+
+        .neon-text-secondary {
+            text-shadow: 0 0 15px var(--secondary), 0 0 30px var(--secondary);
+        }
+
+        .btn-cyber {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(8px);
+        }
+
+        .btn-cyber:hover {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 0.12);
+            border-color: var(--primary);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.35);
+        }
+
+        .btn-cyber:active {
+            transform: translateY(1px) scale(0.97);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), #0077ff);
+            border: none;
+            color: #050814;
+            font-weight: 800;
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.4);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 35px rgba(0, 243, 255, 0.7);
+            filter: brightness(1.1);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--secondary), #b30059);
+            border: none;
+            color: #ffffff;
+            font-weight: 800;
+            box-shadow: 0 0 25px rgba(255, 0, 127, 0.4);
+        }
+
+        /* Animación de pulso para elementos destacados */
+        @keyframes pulse-glow {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.04); opacity: 0.9; }
+        }
+        .animate-pulse-glow {
+            animation: pulse-glow 2.5s infinite ease-in-out;
+        }
+
+        /* Custom scrollbar para selector de niveles y tienda */
+        .custom-scroll {
+            overflow-y: auto;
+            touch-action: pan-y;
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 10px;
+        }
+
+        /* Toast de notificación */
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+            z-index: 100;
+            opacity: 0;
+        }
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas Principal (Fondo vivo + Juego a 60fps) -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD en Juego -->
+    <div id="hud" class="ui-layer justify-between p-4 sm:p-6 hidden">
+        <!-- Fila Superior -->
+        <div class="w-full flex justify-between items-start gap-2">
+            <!-- Puntos, Combo y Objetivo -->
+            <div class="glass-panel px-4 py-2.5 flex flex-col gap-1 min-w-[140px]">
+                <div class="flex items-baseline gap-2">
+                    <span id="hud-score" class="text-2xl sm:text-3xl font-black tracking-tight text-white">0</span>
+                    <span id="hud-combo" class="text-xs sm:text-sm font-extrabold px-2 py-0.5 rounded-full bg-white/10 text-cyan-300">x1</span>
+                </div>
+                <div id="hud-objective" class="text-[11px] sm:text-xs font-semibold text-slate-300 truncate max-w-[180px] sm:max-w-[260px]">
+                    Objetivo: ...
+                </div>
+                <!-- Barra de progreso del objetivo -->
+                <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-0.5">
+                    <div id="hud-obj-bar" class="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 transition-all duration-150" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- Centro: Indicador de Polaridad y Fever -->
+            <div class="hidden sm:flex flex-col items-center gap-1.5 glass-panel px-4 py-2">
+                <div class="flex items-center gap-2">
+                    <div id="hud-polarity-dot" class="w-3.5 h-3.5 rounded-full shadow-lg" style="background: var(--primary); box-shadow: 0 0 12px var(--primary);"></div>
+                    <span id="hud-polarity-text" class="text-xs font-bold tracking-widest uppercase">CYAN</span>
+                </div>
+                <div class="w-32 h-2 bg-white/10 rounded-full overflow-hidden relative">
+                    <div id="hud-fever-bar" class="h-full bg-gradient-to-r from-amber-400 via-fuchsia-500 to-cyan-400 transition-all duration-100" style="width: 0%;"></div>
+                </div>
+                <span id="hud-fever-label" class="text-[9px] font-bold tracking-widest text-amber-300 opacity-80">OVERFLOW / FEVER</span>
+            </div>
+
+            <!-- Derecha: Vidas, Nivel, Mute, Pausa -->
+            <div class="flex items-center gap-2 pointer-auto">
+                <div class="glass-panel px-3 py-2 flex items-center gap-2">
+                    <div id="hud-lives" class="flex gap-1 text-sm sm:text-base">❤️❤️❤️</div>
+                    <div class="h-4 w-[1px] bg-white/20 mx-1"></div>
+                    <span id="hud-level-badge" class="text-xs font-extrabold text-cyan-300">NV.1</span>
+                </div>
+                <button id="btn-mute-hud" class="glass-panel p-2.5 btn-cyber rounded-xl" title="Audio">
+                    <span class="sound-icon text-sm">🔊</span>
+                </button>
+                <button id="btn-pause" class="glass-panel p-2.5 btn-cyber rounded-xl" title="Pausa">
+                    <span class="text-sm">⏸️</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Fila Inferior: Controles Táctiles Discretos -->
+        <div class="w-full flex justify-between items-end pb-2 sm:pb-4 pointer-auto">
+            <!-- Barra Fever móvil -->
+            <div class="sm:hidden glass-panel px-3 py-1.5 flex flex-col gap-1">
+                <span class="text-[9px] font-bold tracking-wider text-amber-300">FEVER</span>
+                <div class="w-24 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                    <div id="hud-fever-bar-mobile" class="h-full bg-gradient-to-r from-amber-400 to-fuchsia-500" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div class="flex gap-3 ml-auto">
+                <button id="btn-polarity-touch" class="glass-panel w-16 h-16 sm:w-14 sm:h-14 rounded-2xl flex flex-col items-center justify-center btn-cyber border-2" style="border-color: var(--primary);">
+                    <span class="text-lg">🔄</span>
+                    <span class="text-[9px] font-bold tracking-wider">COLOR</span>
+                </button>
+                <button id="btn-dash-touch" class="glass-panel w-16 h-16 sm:w-14 sm:h-14 rounded-2xl flex flex-col items-center justify-center btn-cyber relative overflow-hidden">
+                    <div id="dash-cooldown-overlay" class="absolute bottom-0 left-0 w-full bg-cyan-400/30 transition-all duration-75" style="height: 0%;"></div>
+                    <span class="text-lg relative z-10">⚡</span>
+                    <span class="text-[9px] font-bold tracking-wider relative z-10">PULSO</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MENÚ PRINCIPAL -->
+    <div id="screen-menu" class="ui-layer p-4">
+        <div class="glass-panel p-6 sm:p-8 w-full max-w-md flex flex-col items-center gap-5 pointer-auto relative">
+            <!-- Header Créditos + Mute -->
+            <div class="w-full flex justify-between items-center">
+                <div class="flex items-center gap-1.5 bg-white/10 px-3 py-1 rounded-full border border-white/10">
+                    <span class="text-amber-400 text-sm">◆</span>
+                    <span id="menu-credits" class="text-sm font-extrabold text-amber-300">0</span>
+                </div>
+                <button id="btn-mute-menu" class="p-2 rounded-full bg-white/10 hover:bg-white/20 transition">
+                    <span class="sound-icon">🔊</span>
+                </button>
+            </div>
+
+            <!-- Logo -->
+            <div class="text-center my-1">
+                <h1 class="text-5xl sm:text-6xl font-black tracking-tighter leading-none animate-pulse-glow">
+                    <span class="text-white">PULSE</span><span style="color: var(--primary);" class="neon-text-primary">:</span><span style="color: var(--secondary);" class="neon-text-secondary">SYNC</span>
+                </h1>
+                <p class="text-xs font-semibold tracking-[0.25em] text-slate-300 mt-2 uppercase">Sincronía • Polaridad • Flujo</p>
+            </div>
+
+            <!-- Selector de Dificultad -->
+            <div class="w-full">
+                <p class="text-[10px] font-bold tracking-widest text-slate-400 uppercase mb-2 text-center">Modo de Dificultad</p>
+                <div class="grid grid-cols-3 gap-2">
+                    <button data-diff="relax" class="diff-btn btn-cyber py-2 px-1 rounded-xl text-xs font-bold text-center">
+                        <div class="text-emerald-400">RELAX</div>
+                        <div class="text-[9px] text-slate-300 font-normal">Zen / Fácil</div>
+                    </button>
+                    <button data-diff="classic" class="diff-btn btn-cyber py-2 px-1 rounded-xl text-xs font-bold text-center border-cyan-400 bg-cyan-400/20">
+                        <div class="text-cyan-300">CLÁSICO</div>
+                        <div class="text-[9px] text-slate-300 font-normal">Normal</div>
+                    </button>
+                    <button data-diff="overdrive" class="diff-btn btn-cyber py-2 px-1 rounded-xl text-xs font-bold text-center">
+                        <div class="text-fuchsia-400">OVERDRIVE</div>
+                        <div class="text-[9px] text-slate-300 font-normal">x2 Puntos</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Botones Principales -->
+            <div class="w-full flex flex-col gap-3 mt-1">
+                <button id="btn-play-levels" class="btn-primary py-3.5 rounded-2xl text-base tracking-wide uppercase flex items-center justify-center gap-2">
+                    <span>▶</span> JUGAR NIVELES
+                </button>
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-play-endless" class="btn-secondary py-3 rounded-2xl text-sm tracking-wide uppercase flex items-center justify-center gap-1.5">
+                        <span>∞</span> INFINITO
+                    </button>
+                    <button id="btn-open-shop" class="btn-cyber py-3 rounded-2xl text-sm font-bold tracking-wide uppercase flex items-center justify-center gap-1.5">
+                        <span>🎨</span> GARAJE
+                    </button>
+                </div>
+            </div>
+
+            <!-- Instrucción rápida -->
+            <div class="text-[11px] text-slate-400 text-center leading-relaxed">
+                Arrastra o usa <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-white">WASD</kbd>.<br>
+                <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-white">ESPACIO</kbd> o <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-white">Click/Tap</kbd> para cambiar color / Pulso.
+            </div>
+        </div>
+    </div>
+
+    <!-- SELECTOR DE NIVELES -->
+    <div id="screen-levels" class="ui-layer p-4 hidden">
+        <div class="glass-panel p-6 w-full max-w-lg max-h-[88vh] flex flex-col gap-4 pointer-auto">
+            <div class="flex justify-between items-center">
+                <h2 class="text-2xl font-black tracking-tight">SELECCIÓN DE <span style="color: var(--primary);">NIVEL</span></h2>
+                <button id="btn-back-from-levels" class="btn-cyber px-3 py-1.5 rounded-xl text-xs font-bold">✕ VOLVER</button>
+            </div>
+            <div id="levels-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 custom-scroll pr-1 max-h-[62vh]">
+                <!-- Se genera dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- TIENDA / GARAJE -->
+    <div id="screen-shop" class="ui-layer p-4 hidden">
+        <div class="glass-panel p-6 w-full max-w-lg max-h-[88vh] flex flex-col gap-4 pointer-auto">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-2xl font-black tracking-tight">GARAJE <span style="color: var(--secondary);">NEÓN</span></h2>
+                    <div class="text-xs font-bold text-amber-300 mt-0.5">◆ <span id="shop-credits">0</span> Créditos Pulse</div>
+                </div>
+                <button id="btn-back-from-shop" class="btn-cyber px-3 py-1.5 rounded-xl text-xs font-bold">✕ VOLVER</button>
+            </div>
+
+            <!-- Pestañas -->
+            <div class="grid grid-cols-3 gap-2">
+                <button data-tab="skins" class="shop-tab btn-cyber py-2 rounded-xl text-xs font-bold border-cyan-400 bg-cyan-400/20">NÚCLEOS</button>
+                <button data-tab="trails" class="shop-tab btn-cyber py-2 rounded-xl text-xs font-bold">ESTELAS</button>
+                <button data-tab="themes" class="shop-tab btn-cyber py-2 rounded-xl text-xs font-bold">TEMAS</button>
+            </div>
+
+            <div id="shop-items" class="grid grid-cols-2 gap-3 custom-scroll pr-1 max-h-[52vh]">
+                <!-- Se genera dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- PAUSA -->
+    <div id="screen-pause" class="ui-layer p-4 hidden bg-black/40 backdrop-blur-sm">
+        <div class="glass-panel p-7 w-full max-w-xs flex flex-col items-center gap-4 pointer-auto">
+            <h2 class="text-3xl font-black tracking-tight">PAUSA</h2>
+            <button id="btn-resume" class="btn-primary w-full py-3 rounded-xl text-sm uppercase">Continuar</button>
+            <button id="btn-restart-pause" class="btn-cyber w-full py-3 rounded-xl text-sm font-bold uppercase">Reiniciar Nivel</button>
+            <button id="btn-menu-pause" class="btn-cyber w-full py-3 rounded-xl text-sm font-bold uppercase text-slate-300">Menú Principal</button>
+        </div>
+    </div>
+
+    <!-- RESULTADOS (Victoria / Derrota) -->
+    <div id="screen-results" class="ui-layer p-4 hidden bg-black/50 backdrop-blur-sm">
+        <div class="glass-panel p-6 sm:p-8 w-full max-w-sm flex flex-col items-center gap-4 pointer-auto text-center">
+            <div id="res-badge" class="text-xs font-extrabold tracking-widest uppercase px-3 py-1 rounded-full bg-white/10">NIVEL COMPLETADO</div>
+            <h2 id="res-title" class="text-3xl sm:text-4xl font-black tracking-tight">¡SINCRONIZADO!</h2>
+            
+            <div id="res-stars" class="text-4xl tracking-widest my-1">⭐⭐⭐</div>
+
+            <div class="w-full grid grid-cols-2 gap-3 bg-white/5 p-3 rounded-2xl border border-white/10">
+                <div>
+                    <div class="text-[10px] text-slate-400 font-bold uppercase">Puntuación</div>
+                    <div id="res-score" class="text-xl font-black text-white">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400 font-bold uppercase">Créditos</div>
+                    <div id="res-credits" class="text-xl font-black text-amber-300">+0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400 font-bold uppercase">Combo Máx</div>
+                    <div id="res-combo" class="text-base font-bold text-cyan-300">x0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400 font-bold uppercase">Récord</div>
+                    <div id="res-best" class="text-base font-bold text-fuchsia-300">0</div>
+                </div>
+            </div>
+
+            <div class="w-full flex flex-col gap-2.5 mt-1">
+                <button id="btn-res-next" class="btn-primary w-full py-3 rounded-2xl text-sm uppercase hidden">Siguiente Nivel ▶</button>
+                <button id="btn-res-retry" class="btn-secondary w-full py-3 rounded-2xl text-sm uppercase">Reintentar Instantáneo ↺</button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btn-res-share" class="btn-cyber py-2.5 rounded-xl text-xs font-bold">📤 Compartir</button>
+                    <button id="btn-res-menu" class="btn-cyber py-2.5 rounded-xl text-xs font-bold">🏠 Menú</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="glass-panel px-5 py-2.5 text-sm font-bold text-white border-cyan-400/50">
+        Copiado al portapapeles
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * PULSE: SYNC - MOTOR COMPLETO DE JUEGO
+         * ============================================================================
+         */
+
+        // --- 1. CONFIGURACIÓN DE DATOS Y PERSONALIZACIÓN ---
+        const THEMES = [
+            { id: 'cyber', name: 'Cyberpunk', cost: 0, bg: '#070914', primary: '#00f3ff', secondary: '#ff007f', accent: '#ffd700' },
+            { id: 'sunset', name: 'Sunset Vapor', cost: 250, bg: '#16091f', primary: '#ff9e00', secondary: '#ff006e', accent: '#00f5d4' },
+            { id: 'matrix', name: 'Esmeralda Matriz', cost: 400, bg: '#03120b', primary: '#00ff87', secondary: '#60efff', accent: '#ffe600' },
+            { id: 'minimal', name: 'Minimal Dark', cost: 600, bg: '#0d0d10', primary: '#f8fafc', secondary: '#818cf8', accent: '#f43f5e' }
+        ];
+
+        const SKINS = [
+            { id: 'classic', name: 'Orbe Clásico', cost: 0, desc: 'Núcleo puro equilibrado' },
+            { id: 'solar', name: 'Anillo Solar', cost: 200, desc: 'Aros orbitales en rotación' },
+            { id: 'prism', name: 'Prisma Neon', cost: 350, desc: 'Rombo geométrico brillante' },
+            { id: 'glitch', name: 'Fantasma Glitch', cost: 550, desc: 'Distorsión energética dual' }
+        ];
+
+        const TRAILS = [
+            { id: 'glow', name: 'Brillo Suave', cost: 0, desc: 'Estela clásica fluida' },
+            { id: 'fire', name: 'Fuego Neón', cost: 220, desc: 'Chispas ascendentes intensas' },
+            { id: 'stars', name: 'Estrellas', cost: 380, desc: 'Destellos cósmicos' },
+            { id: 'binary', name: 'Binario 01', cost: 500, desc: 'Rastro de código digital' }
+        ];
+
+        const LEVELS = [
+            { id: 1, name: 'Despertar', type: 'score', target: 800, desc: 'Alcanza 800 puntos', speed: 1.0, spawnRate: 1.0, hazards: 0.25 },
+            { id: 2, name: 'Ritmo Dual', type: 'combo', target: 6, desc: 'Combo de 6 seguidos', speed: 1.1, spawnRate: 0.92, hazards: 0.3 },
+            { id: 3, name: 'Fragmentos', type: 'stars', target: 4, desc: 'Recoge 4 nodos dorados', speed: 1.15, spawnRate: 0.88, hazards: 0.32 },
+            { id: 4, name: 'Pulso Vital', type: 'survive', target: 30, desc: 'Sobrevive 30 segundos', speed: 1.25, spawnRate: 0.8, hazards: 0.4 },
+            { id: 5, name: 'Frecuencia', type: 'score', target: 2000, desc: 'Alcanza 2,000 puntos', speed: 1.35, spawnRate: 0.78, hazards: 0.38 },
+            { id: 6, name: 'Sin Fallos', type: 'combo', target: 12, desc: 'Combo de 12 seguidos', speed: 1.4, spawnRate: 0.75, hazards: 0.4 },
+            { id: 7, name: 'Cazador', type: 'stars', target: 6, desc: 'Recoge 6 nodos dorados', speed: 1.45, spawnRate: 0.72, hazards: 0.42 },
+            { id: 8, name: 'Hiperflujo', type: 'survive', target: 45, desc: 'Sobrevive 45 segundos', speed: 1.6, spawnRate: 0.65, hazards: 0.48 },
+            { id: 9, name: 'Sobrecarga', type: 'score', target: 4000, desc: 'Alcanza 4,000 puntos', speed: 1.75, spawnRate: 0.6, hazards: 0.5 },
+            { id: 10, name: 'Maestría Sync', type: 'combo', target: 18, desc: 'Combo de 18 seguidos', speed: 1.9, spawnRate: 0.56, hazards: 0.52 }
+        ];
+
+        // --- 2. ESTADO PERSISTENTE (localStorage) ---
+        const DEFAULT_SAVE = {
+            credits: 100,
+            unlockedLevel: 1,
+            stars: {}, // { levelId: 1..3 }
+            bestScore: 0,
+            ownedSkins: ['classic'],
+            ownedTrails: ['glow'],
+            ownedThemes: ['cyber'],
+            skin: 'classic',
+            trail: 'glow',
+            theme: 'cyber',
+            difficulty: 'classic',
+            muted: false
+        };
+
+        let save = loadSave();
+
+        function loadSave() {
+            try {
+                const raw = localStorage.getItem('pulse_sync_save_v1');
+                if (!raw) return { ...DEFAULT_SAVE };
+                return { ...DEFAULT_SAVE, ...JSON.parse(raw) };
+            } catch {
+                return { ...DEFAULT_SAVE };
+            }
+        }
+
+        function persistSave() {
+            try {
+                localStorage.setItem('pulse_sync_save_v1', JSON.stringify(save));
+            } catch (e) {}
+        }
+
+        function getTheme() {
+            return THEMES.find(t => t.id === save.theme) || THEMES[0];
+        }
+
+        function applyTheme() {
+            const t = getTheme();
+            document.documentElement.style.setProperty('--bg-color', t.bg);
+            document.documentElement.style.setProperty('--primary', t.primary);
+            document.documentElement.style.setProperty('--secondary', t.secondary);
+            document.documentElement.style.setProperty('--accent', t.accent);
+        }
+
+        // --- 3. MOTOR DE AUDIO SINTETIZADO (Web Audio API) ---
+        const AudioEngine = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            playTone(freq, type = 'sine', duration = 0.15, vol = 0.12) {
+                if (save.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            },
+            playCollect(combo, isGolden = false) {
+                const scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
+                const freq = scale[combo % scale.length] * (isGolden ? 1.5 : 1);
+                this.playTone(freq, isGolden ? 'triangle' : 'sine', isGolden ? 0.28 : 0.18, 0.15);
+                if (isGolden) {
+                    setTimeout(() => this.playTone(freq * 1.25, 'sine', 0.25, 0.12), 60);
+                }
+            },
+            playDash() {
+                this.playTone(180, 'sawtooth', 0.14, 0.08);
+                setTimeout(() => this.playTone(420, 'sine', 0.12, 0.09), 40);
+            },
+            playPolarity() {
+                this.playTone(340, 'triangle', 0.08, 0.07);
+            },
+            playHit() {
+                this.playTone(110, 'sawtooth', 0.28, 0.18);
+                this.playTone(75, 'square', 0.25, 0.12);
+            },
+            playFever() {
+                [523, 659, 784, 1046].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 'triangle', 0.25, 0.14), i * 55);
+                });
+            },
+            playWin() {
+                [392, 523, 659, 784, 1046].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 'sine', 0.3, 0.15), i * 75);
+                });
+            }
+        };
+
+        // --- 4. VARIABLES DEL JUEGO Y CANVAS ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let gameState = 'menu'; // menu, playing, paused, results
+        let isEndless = false;
+        let currentLevel = LEVELS[0];
+        let difficultyMult = { speed: 1, lives: 3, score: 1, strictCombo: true };
+
+        // Entidades
+        const player = {
+            x: width / 2,
+            y: height / 2,
+            vx: 0,
+            vy: 0,
+            targetX: width / 2,
+            targetY: height / 2,
+            radius: 18,
+            polarity: 0, // 0 = Primary (Cyan), 1 = Secondary (Magenta)
+            dashTimer: 0,
+            dashCooldown: 0,
+            dashMaxCooldown: 2.2,
+            invulnTimer: 0,
+            angle: 0
+        };
+
+        let orbs = [];       // Objetivos / obstáculos
+        let particles = [];  // Partículas
+        let floatTexts = []; // Textos flotantes
+        let bgNodes = [];    // Fondo animado
+
+        // Métricas de la partida
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let lives = 3;
+        let maxLives = 3;
+        let starsCollected = 0;
+        let elapsedTime = 0;
+        let spawnTimer = 0;
+        let feverCharge = 0; // 0..100
+        let feverActive = false;
+        let feverTimer = 0;
+        let shakeMag = 0;
+        let hitStop = 0;
+
+        // Input
+        const keys = {};
+        let isPointerDown = false;
+        let usePointerTarget = false;
+
+        // Inicializar fondo interactivo
+        function initBgNodes() {
+            bgNodes = [];
+            const count = Math.min(35, Math.floor((width * height) / 28000));
+            for (let i = 0; i < count; i++) {
+                bgNodes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    vx: (Math.random() - 0.5) * 0.6,
+                    vy: (Math.random() - 0.5) * 0.6,
+                    r: Math.random() * 2 + 1.5,
+                    p: Math.random() > 0.5 ? 0 : 1
+                });
+            }
+        }
+        initBgNodes();
+
+        // --- 5. LÓGICA DE JUEGO ---
+        function setupDifficulty() {
+            if (save.difficulty === 'relax') {
+                difficultyMult = { speed: 0.78, lives: 5, score: 0.85, strictCombo: false };
+            } else if (save.difficulty === 'overdrive') {
+                difficultyMult = { speed: 1.32, lives: 2, score: 2.0, strictCombo: true };
+            } else {
+                difficultyMult = { speed: 1.0, lives: 3, score: 1.0, strictCombo: true };
+            }
+        }
+
+        function startGame(levelObj = null, endless = false) {
+            AudioEngine.init();
+            setupDifficulty();
+            isEndless = endless;
+            currentLevel = levelObj || LEVELS[0];
+            gameState = 'playing';
+
+            player.x = width / 2;
+            player.y = height / 2;
+            player.targetX = width / 2;
+            player.targetY = height / 2;
+            player.vx = 0;
+            player.vy = 0;
+            player.polarity = 0;
+            player.dashTimer = 0;
+            player.dashCooldown = 0;
+            player.invulnTimer = 0;
+
+            orbs = [];
+            particles = [];
+            floatTexts = [];
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            lives = difficultyMult.lives;
+            maxLives = difficultyMult.lives;
+            starsCollected = 0;
+            elapsedTime = 0;
+            spawnTimer = 0.5;
+            feverCharge = 0;
+            feverActive = false;
+            feverTimer = 0;
+            shakeMag = 0;
+            hitStop = 0;
+
+            showScreen('none');
+            document.getElementById('hud').classList.remove('hidden');
+            updateHUD();
+        }
+
+        function togglePolarity() {
+            if (gameState !== 'playing') return;
+            player.polarity = player.polarity === 0 ? 1 : 0;
+            AudioEngine.playPolarity();
+            spawnRing(player.x, player.y, player.polarity === 0 ? getTheme().primary : getTheme().secondary, 36);
+            updateHUD();
+        }
+
+        function triggerDash() {
+            if (gameState !== 'playing' || player.dashCooldown > 0) return;
+            player.dashTimer = 0.24;
+            player.dashCooldown = player.dashMaxCooldown;
+            player.invulnTimer = Math.max(player.invulnTimer, 0.28);
+            shakeMag = Math.max(shakeMag, 4);
+            AudioEngine.playDash();
+            spawnRing(player.x, player.y, '#ffffff', 60);
+        }
+
+        function spawnRing(x, y, color, radius) {
+            particles.push({
+                type: 'ring',
+                x, y,
+                r: 8,
+                maxR: radius,
+                color,
+                life: 0.28,
+                maxLife: 0.28
+            });
+        }
+
+        function spawnParticles(x, y, color, count = 10, speed = 180) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const s = (Math.random() * 0.7 + 0.3) * speed;
+                particles.push({
+                    type: 'dot',
+                    x, y,
+                    vx: Math.cos(a) * s,
+                    vy: Math.sin(a) * s,
+                    r: Math.random() * 3.5 + 1.5,
+                    color,
+                    life: Math.random() * 0.35 + 0.2,
+                    maxLife: 0.55
+                });
+            }
+        }
+
+        function addFloatText(x, y, text, color = '#ffffff', size = 18) {
+            floatTexts.push({ x, y, text, color, size, life: 0.75, maxLife: 0.75 });
+        }
+
+        function spawnOrb() {
+            const margin = 40;
+            const side = Math.floor(Math.random() * 4);
+            let x, y;
+            if (side === 0) { x = Math.random() * width; y = -margin; }
+            else if (side === 1) { x = width + margin; y = Math.random() * height; }
+            else if (side === 2) { x = Math.random() * width; y = height + margin; }
+            else { x = -margin; y = Math.random() * height; }
+
+            const speedScale = (isEndless ? (1 + elapsedTime * 0.015) : currentLevel.speed) * difficultyMult.speed;
+            const isGold = Math.random() < 0.14;
+            const isHazard = !isGold && Math.random() < (isEndless ? 0.38 : currentLevel.hazards);
+            const polarity = Math.random() > 0.5 ? 0 : 1;
+
+            const angleToPlayer = Math.atan2(player.y - y, player.x - x) + (Math.random() - 0.5) * 0.55;
+            const baseSpeed = (isHazard ? 135 : 115) * speedScale;
+
+            orbs.push({
+                x, y,
+                vx: Math.cos(angleToPlayer) * baseSpeed,
+                vy: Math.sin(angleToPlayer) * baseSpeed,
+                r: isGold ? 13 : (isHazard ? 16 : 14),
+                type: isGold ? 'gold' : (isHazard ? 'hazard' : 'energy'),
+                polarity,
+                pulse: Math.random() * Math.PI * 2
+            });
+        }
+
+        function update(dt) {
+            // Actualizar fondo siempre
+            bgNodes.forEach(n => {
+                n.x += n.vx;
+                n.y += n.vy;
+                if (n.x < 0 || n.x > width) n.vx *= -1;
+                if (n.y < 0 || n.y > height) n.vy *= -1;
+            });
+
+            if (gameState !== 'playing') return;
+
+            if (hitStop > 0) {
+                hitStop -= dt;
+                return;
+            }
+
+            const timeScale = feverActive ? 0.72 : 1.0;
+            const effDt = dt * timeScale;
+            elapsedTime += dt;
+
+            // Timers jugador
+            player.angle += dt * (feverActive ? 6 : 2.5);
+            if (player.dashTimer > 0) player.dashTimer -= dt;
+            if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+            if (player.invulnTimer > 0) player.invulnTimer -= dt;
+            if (shakeMag > 0) shakeMag = Math.max(0, shakeMag - dt * 28);
+
+            // Fever timer
+            if (feverActive) {
+                feverTimer -= dt;
+                feverCharge = Math.max(0, (feverTimer / 6.0) * 100);
+                if (feverTimer <= 0) {
+                    feverActive = false;
+                    feverCharge = 0;
+                }
+            }
+
+            // Movimiento por teclado
+            let kx = 0, ky = 0;
+            if (keys['ArrowLeft'] || keys['KeyA']) kx -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) kx += 1;
+            if (keys['ArrowUp'] || keys['KeyW']) ky -= 1;
+            if (keys['ArrowDown'] || keys['KeyS']) ky += 1;
+
+            const moveSpeed = player.dashTimer > 0 ? 780 : 420;
+            if (kx !== 0 || ky !== 0) {
+                usePointerTarget = false;
+                const len = Math.hypot(kx, ky);
+                player.vx += ((kx / len) * moveSpeed - player.vx) * Math.min(1, dt * 14);
+                player.vy += ((ky / len) * moveSpeed - player.vy) * Math.min(1, dt * 14);
+            } else if (usePointerTarget) {
+                const dx = player.targetX - player.x;
+                const dy = player.targetY - player.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 4) {
+                    const pull = Math.min(dist * 10, moveSpeed * 1.35);
+                    player.vx += ((dx / dist) * pull - player.vx) * Math.min(1, dt * 16);
+                    player.vy += ((dy / dist) * pull - player.vy) * Math.min(1, dt * 16);
+                } else {
+                    player.vx *= 0.8;
+                    player.vy *= 0.8;
+                }
+            } else {
+                player.vx *= Math.pow(0.05, dt);
+                player.vy *= Math.pow(0.05, dt);
+            }
+
+            player.x = Math.max(player.radius, Math.min(width - player.radius, player.x + player.vx * dt));
+            player.y = Math.max(player.radius, Math.min(height - player.radius, player.y + player.vy * dt));
+
+            // Generar estela según skin/trail
+            if (Math.hypot(player.vx, player.vy) > 40 && Math.random() < 0.7) {
+                const t = getTheme();
+                const col = player.polarity === 0 ? t.primary : t.secondary;
+                particles.push({
+                    type: save.trail === 'binary' ? 'text' : (save.trail === 'stars' ? 'star' : 'dot'),
+                    text: Math.random() > 0.5 ? '1' : '0',
+                    x: player.x + (Math.random() - 0.5) * 12,
+                    y: player.y + (Math.random() - 0.5) * 12,
+                    vx: (Math.random() - 0.5) * 30,
+                    vy: save.trail === 'fire' ? -60 - Math.random() * 40 : (Math.random() - 0.5) * 30,
+                    r: save.trail === 'fire' ? Math.random() * 5 + 2 : Math.random() * 3.5 + 1.5,
+                    color: feverActive ? t.accent : col,
+                    life: 0.35,
+                    maxLife: 0.35
+                });
+            }
+
+            // Spawn de orbes
+            spawnTimer -= effDt;
+            if (spawnTimer <= 0) {
+                spawnOrb();
+                const baseRate = isEndless ? Math.max(0.32, 0.9 - elapsedTime * 0.008) : currentLevel.spawnRate;
+                spawnTimer = baseRate / difficultyMult.speed;
+            }
+
+            // Actualizar orbes y colisiones
+            const t = getTheme();
+            for (let i = orbs.length - 1; i >= 0; i--) {
+                const o = orbs[i];
+                o.x += o.vx * effDt;
+                o.y += o.vy * effDt;
+                o.pulse += dt * 5;
+
+                // Eliminar si sale muy lejos
+                if (o.x < -120 || o.x > width + 120 || o.y < -120 || o.y > height + 120) {
+                    orbs.splice(i, 1);
+                    continue;
+                }
+
+                // Colisión con jugador
+                const dist = Math.hypot(o.x - player.x, o.y - player.y);
+                if (dist < o.r + player.radius) {
+                    const samePolarity = o.polarity === player.polarity;
+                    const oColor = o.type === 'gold' ? t.accent : (o.polarity === 0 ? t.primary : t.secondary);
+
+                    if (o.type === 'gold') {
+                        combo++;
+                        maxCombo = Math.max(maxCombo, combo);
+                        starsCollected++;
+                        const pts = Math.round(250 * (1 + combo * 0.1) * difficultyMult.score * (feverActive ? 2 : 1));
+                        score += pts;
+                        addFever(22);
+                        AudioEngine.playCollect(combo, true);
+                        spawnParticles(o.x, o.y, t.accent, 18, 240);
+                        addFloatText(o.x, o.y - 10, `★ +${pts}`, t.accent, 22);
+                        hitStop = 0.03;
+                        orbs.splice(i, 1);
+                    } else if (o.type === 'energy' && (samePolarity || feverActive)) {
+                        combo++;
+                        maxCombo = Math.max(maxCombo, combo);
+                        const pts = Math.round(100 * (1 + combo * 0.1) * difficultyMult.score * (feverActive ? 2 : 1));
+                        score += pts;
+                        addFever(12);
+                        AudioEngine.playCollect(combo, false);
+                        spawnParticles(o.x, o.y, oColor, 10, 170);
+                        addFloatText(o.x, o.y - 8, combo >= 5 ? `¡COMBO x${combo}!` : `+${pts}`, oColor, combo >= 5 ? 20 : 16);
+                        orbs.splice(i, 1);
+                    } else if (o.type === 'hazard' && (player.dashTimer > 0 && samePolarity || feverActive)) {
+                        // Atravesar obstáculo con Pulso del mismo color!
+                        combo++;
+                        maxCombo = Math.max(maxCombo, combo);
+                        const pts = Math.round(200 * difficultyMult.score);
+                        score += pts;
+                        AudioEngine.playCollect(combo, true);
+                        spawnParticles(o.x, o.y, oColor, 16, 220);
+                        addFloatText(o.x, o.y - 10, `¡SYNC +${pts}!`, '#ffffff', 20);
+                        shakeMag = 5;
+                        orbs.splice(i, 1);
+                    } else {
+                        // Daño
+                        if (player.invulnTimer <= 0) {
+                            lives--;
+                            player.invulnTimer = 1.1;
+                            if (difficultyMult.strictCombo) combo = 0;
+                            shakeMag = 12;
+                            hitStop = 0.04;
+                            AudioEngine.playHit();
+                            spawnParticles(player.x, player.y, '#ff3366', 22, 260);
+                            addFloatText(player.x, player.y - 16, '¡IMPACTO!', '#ff3366', 22);
+                            orbs.splice(i, 1);
+                            if (lives <= 0) {
+                                endGame(false);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Actualizar partículas y textos
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt;
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                if (p.type === 'ring') {
+                    p.r += (p.maxR - p.r) * Math.min(1, dt * 12);
+                } else {
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                }
+            }
+
+            for (let i = floatTexts.length - 1; i >= 0; i--) {
+                const ft = floatTexts[i];
+                ft.life -= dt;
+                ft.y -= 42 * dt;
+                if (ft.life <= 0) floatTexts.splice(i, 1);
+            }
+
+            // Comprobar objetivo del nivel
+            if (!isEndless && checkObjectiveComplete()) {
+                endGame(true);
+                return;
+            }
+
+            updateHUD();
+        }
+
+        function addFever(amount) {
+            if (feverActive) return;
+            feverCharge = Math.min(100, feverCharge + amount);
+            if (feverCharge >= 100) {
+                feverActive = true;
+                feverTimer = 6.0;
+                shakeMag = 8;
+                AudioEngine.playFever();
+                addFloatText(width / 2, height / 2 - 60, '¡OVERFLOW FEVER x2!', getTheme().accent, 28);
+            }
+        }
+
+        function checkObjectiveComplete() {
+            if (currentLevel.type === 'score') return score >= currentLevel.target;
+            if (currentLevel.type === 'combo') return maxCombo >= currentLevel.target;
+            if (currentLevel.type === 'stars') return starsCollected >= currentLevel.target;
+            if (currentLevel.type === 'survive') return elapsedTime >= currentLevel.target;
+            return false;
+        }
+
+        function getObjectiveProgress() {
+            if (isEndless) return { text: `Tiempo: ${Math.floor(elapsedTime)}s • Mejor: ${save.bestScore}`, pct: 100 };
+            let cur = 0;
+            if (currentLevel.type === 'score') cur = score;
+            if (currentLevel.type === 'combo') cur = maxCombo;
+            if (currentLevel.type === 'stars') cur = starsCollected;
+            if (currentLevel.type === 'survive') cur = Math.floor(elapsedTime);
+            const pct = Math.min(100, (cur / currentLevel.target) * 100);
+            return { text: `${currentLevel.desc} (${Math.min(cur, currentLevel.target)}/${currentLevel.target})`, pct };
+        }
+
+        function endGame(won) {
+            gameState = 'results';
+            document.getElementById('hud').classList.add('hidden');
+            showScreen('results');
+
+            const earnedCredits = Math.floor(score / 25) + (won ? 50 : 0);
+            save.credits += earnedCredits;
+            if (score > save.bestScore) save.bestScore = score;
+
+            let starsEarned = 0;
+            if (won && !isEndless) {
+                starsEarned = lives === maxLives ? 3 : (lives >= Math.ceil(maxLives / 2) ? 2 : 1);
+                const prev = save.stars[currentLevel.id] || 0;
+                if (starsEarned > prev) save.stars[currentLevel.id] = starsEarned;
+                if (currentLevel.id >= save.unlockedLevel && currentLevel.id < LEVELS.length) {
+                    save.unlockedLevel = currentLevel.id + 1;
+                }
+                AudioEngine.playWin();
+            }
+
+            persistSave();
+
+            // Actualizar UI resultados
+            document.getElementById('res-badge').textContent = isEndless ? 'MODO INFINITO' : (won ? `NIVEL ${currentLevel.id} COMPLETADO` : `NIVEL ${currentLevel.id} FALLIDO`);
+            document.getElementById('res-title').textContent = won ? '¡SINCRONIZADO!' : (isEndless ? 'FIN DEL FLUJO' : 'DESINCRONIZADO');
+            document.getElementById('res-stars').textContent = isEndless ? '∞' : (won ? '⭐'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned) : '☆☆☆');
+            document.getElementById('res-score').textContent = score.toLocaleString();
+            document.getElementById('res-credits').textContent = `+${earnedCredits}`;
+            document.getElementById('res-combo').textContent = `x${maxCombo}`;
+            document.getElementById('res-best').textContent = save.bestScore.toLocaleString();
+
+            const nextBtn = document.getElementById('btn-res-next');
+            if (won && !isEndless && currentLevel.id < LEVELS.length) {
+                nextBtn.classList.remove('hidden');
+            } else {
+                nextBtn.classList.add('hidden');
+            }
+        }
+
+        // --- 6. RENDERIZADO ---
+        function draw() {
+            const t = getTheme();
+            ctx.fillStyle = t.bg;
+            ctx.fillRect(0, 0, width, height);
+
+            // Grid sutil cyber
+            ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+            ctx.lineWidth = 1;
+            const gridSize = 48;
+            for (let x = 0; x < width; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for (let y = 0; y < height; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+            }
+
+            // Red de nodos de fondo
+            for (let i = 0; i < bgNodes.length; i++) {
+                const a = bgNodes[i];
+                ctx.fillStyle = a.p === 0 ? t.primary : t.secondary;
+                ctx.globalAlpha = 0.28;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+                ctx.fill();
+                for (let j = i + 1; j < bgNodes.length; j++) {
+                    const b = bgNodes[j];
+                    const d = Math.hypot(a.x - b.x, a.y - b.y);
+                    if (d < 130) {
+                        ctx.strokeStyle = a.p === 0 ? t.primary : t.secondary;
+                        ctx.globalAlpha = (1 - d / 130) * 0.12;
+                        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+                    }
+                }
+            }
+            ctx.globalAlpha = 1;
+
+            if (gameState === 'menu' || gameState === 'levels' || gameState === 'shop') return;
+
+            ctx.save();
+            if (shakeMag > 0) {
+                ctx.translate((Math.random() - 0.5) * shakeMag, (Math.random() - 0.5) * shakeMag);
+            }
+
+            // Viñeta Fever
+            if (feverActive) {
+                ctx.strokeStyle = t.accent;
+                ctx.lineWidth = 6;
+                ctx.globalAlpha = 0.35 + Math.sin(elapsedTime * 10) * 0.15;
+                ctx.strokeRect(3, 3, width - 6, height - 6);
+                ctx.globalAlpha = 1;
+            }
+
+            // Partículas
+            particles.forEach(p => {
+                const alpha = Math.max(0, p.life / p.maxLife);
+                ctx.globalAlpha = alpha;
+                if (p.type === 'ring') {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 3 * alpha;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
+                } else if (p.type === 'text') {
+                    ctx.fillStyle = p.color;
+                    ctx.font = 'bold 12px Inter';
+                    ctx.fillText(p.text, p.x, p.y);
+                } else if (p.type === 'star') {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+                }
+            });
+            ctx.globalAlpha = 1;
+
+            // Orbes / Obstáculos
+            orbs.forEach(o => {
+                const col = o.type === 'gold' ? t.accent : (o.polarity === 0 ? t.primary : t.secondary);
+                const pulseR = o.r + Math.sin(o.pulse) * 2.2;
+                ctx.save();
+                ctx.translate(o.x, o.y);
+                ctx.shadowColor = col;
+                ctx.shadowBlur = 16;
+
+                if (o.type === 'hazard') {
+                    ctx.rotate(o.pulse * 0.6);
+                    ctx.strokeStyle = col;
+                    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -pulseR);
+                    ctx.lineTo(pulseR, 0);
+                    ctx.lineTo(0, pulseR);
+                    ctx.lineTo(-pulseR, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (o.type === 'gold') {
+                    ctx.fillStyle = col;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, pulseR * 0.45, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = col;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, pulseR * 0.55, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            });
+
+            // Jugador
+            const pCol = feverActive ? t.accent : (player.polarity === 0 ? t.primary : t.secondary);
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            if (player.invulnTimer > 0 && Math.floor(elapsedTime * 16) % 2 === 0) {
+                ctx.globalAlpha = 0.45;
+            }
+            ctx.shadowColor = pCol;
+            ctx.shadowBlur = player.dashTimer > 0 ? 35 : 22;
+
+            // Anillo de cooldown visual de Dash alrededor del jugador
+            if (player.dashCooldown > 0) {
+                const ratio = 1 - (player.dashCooldown / player.dashMaxCooldown);
+                ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, player.radius + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+                ctx.stroke();
+            }
+
+            // Dibujar skin
+            ctx.rotate(player.angle);
+            if (save.skin === 'solar') {
+                ctx.strokeStyle = pCol;
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.ellipse(0, 0, player.radius + 7, player.radius - 4, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.ellipse(0, 0, player.radius - 4, player.radius + 7, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.fillStyle = '#fff';
+                ctx.beginPath(); ctx.arc(0, 0, player.radius * 0.55, 0, Math.PI * 2); ctx.fill();
+            } else if (save.skin === 'prism') {
+                ctx.fillStyle = pCol;
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(0, -player.radius * 1.15);
+                ctx.lineTo(player.radius * 1.15, 0);
+                ctx.lineTo(0, player.radius * 1.15);
+                ctx.lineTo(-player.radius * 1.15, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            } else if (save.skin === 'glitch') {
+                ctx.fillStyle = t.primary;
+                ctx.beginPath(); ctx.arc(-3, 0, player.radius * 0.85, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = t.secondary;
+                ctx.beginPath(); ctx.arc(3, 0, player.radius * 0.85, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.beginPath(); ctx.arc(0, 0, player.radius * 0.45, 0, Math.PI * 2); ctx.fill();
+            } else {
+                // Classic
+                ctx.fillStyle = pCol;
+                ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath(); ctx.arc(0, 0, player.radius * 0.5, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+
+            // Textos flotantes
+            floatTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.font = `900 ${ft.size}px Inter`;
+                ctx.textAlign = 'center';
+                ctx.fillStyle = ft.color;
+                ctx.shadowColor = ft.color;
+                ctx.shadowBlur = 10;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        // --- 7. BUCLE PRINCIPAL ---
+        let lastTime = performance.now();
+        function loop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            update(dt);
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // --- 8. UI Y NAVEGACIÓN ---
+        function showScreen(name) {
+            ['menu', 'levels', 'shop', 'pause', 'results'].forEach(id => {
+                document.getElementById(`screen-${id}`).classList.add('hidden');
+            });
+            if (name !== 'none') {
+                document.getElementById(`screen-${name}`).classList.remove('hidden');
+            }
+            document.getElementById('menu-credits').textContent = save.credits;
+            document.getElementById('shop-credits').textContent = save.credits;
+        }
+
+        function updateHUD() {
+            const t = getTheme();
+            document.getElementById('hud-score').textContent = score.toLocaleString();
+            document.getElementById('hud-combo').textContent = `x${Math.max(1, combo)}`;
+            const obj = getObjectiveProgress();
+            document.getElementById('hud-objective').textContent = obj.text;
+            document.getElementById('hud-obj-bar').style.width = `${obj.pct}%`;
+            document.getElementById('hud-lives').textContent = '❤️'.repeat(Math.max(0, lives));
+            document.getElementById('hud-level-badge').textContent = isEndless ? '∞' : `NV.${currentLevel.id}`;
+
+            const pCol = player.polarity === 0 ? t.primary : t.secondary;
+            const dot = document.getElementById('hud-polarity-dot');
+            dot.style.background = pCol;
+            dot.style.boxShadow = `0 0 12px ${pCol}`;
+            document.getElementById('hud-polarity-text').textContent = player.polarity === 0 ? 'COLOR A' : 'COLOR B';
+            document.getElementById('btn-polarity-touch').style.borderColor = pCol;
+
+            document.getElementById('hud-fever-bar').style.width = `${feverCharge}%`;
+            document.getElementById('hud-fever-bar-mobile').style.width = `${feverCharge}%`;
+            document.getElementById('dash-cooldown-overlay').style.height = `${(player.dashCooldown / player.dashMaxCooldown) * 100}%`;
+        }
+
+        function renderLevelsGrid() {
+            const grid = document.getElementById('levels-grid');
+            grid.innerHTML = '';
+            LEVELS.forEach(lvl => {
+                const locked = lvl.id > save.unlockedLevel;
+                const stars = save.stars[lvl.id] || 0;
+                const btn = document.createElement('button');
+                btn.className = `btn-cyber p-3 rounded-2xl flex flex-col items-start gap-1 text-left ${locked ? 'opacity-40 cursor-not-allowed' : ''}`;
+                btn.innerHTML = `
+                    <div class="w-full flex justify-between items-center">
+                        <span class="text-xs font-black text-cyan-300">NV.${lvl.id}</span>
+                        <span class="text-[11px]">${locked ? '🔒' : ('⭐'.repeat(stars) + '☆'.repeat(3 - stars))}</span>
+                    </div>
+                    <div class="text-sm font-extrabold">${lvl.name}</div>
+                    <div class="text-[10px] text-slate-300 leading-tight">${lvl.desc}</div>
+                `;
+                if (!locked) {
+                    btn.addEventListener('click', () => startGame(lvl, false));
+                }
+                grid.appendChild(btn);
+            });
+        }
+
+        let activeShopTab = 'skins';
+        function renderShop() {
+            const container = document.getElementById('shop-items');
+            container.innerHTML = '';
+            const list = activeShopTab === 'skins' ? SKINS : (activeShopTab === 'trails' ? TRAILS : THEMES);
+            const ownedKey = activeShopTab === 'skins' ? 'ownedSkins' : (activeShopTab === 'trails' ? 'ownedTrails' : 'ownedThemes');
+            const activeKey = activeShopTab === 'skins' ? 'skin' : (activeShopTab === 'trails' ? 'trail' : 'theme');
+
+            list.forEach(item => {
+                const owned = save[ownedKey].includes(item.id);
+                const equipped = save[activeKey] === item.id;
+                const card = document.createElement('button');
+                card.className = `btn-cyber p-3.5 rounded-2xl flex flex-col gap-1.5 text-left ${equipped ? 'border-cyan-400 bg-cyan-400/20' : ''}`;
+                let colorPreview = '';
+                if (activeShopTab === 'themes') {
+                    colorPreview = `<div class="flex gap-1.5 my-0.5"><span class="w-4 h-4 rounded-full" style="background:${item.primary}"></span><span class="w-4 h-4 rounded-full" style="background:${item.secondary}"></span><span class="w-4 h-4 rounded-full" style="background:${item.accent}"></span></div>`;
+                }
+                card.innerHTML = `
+                    <div class="flex justify-between items-center w-full">
+                        <span class="text-sm font-extrabold">${item.name}</span>
+                        ${equipped ? '<span class="text-[10px] font-bold text-cyan-300">ACTIVO</span>' : ''}
+                    </div>
+                    ${colorPreview}
+                    ${item.desc ? `<div class="text-[10px] text-slate-300">${item.desc}</div>` : ''}
+                    <div class="text-xs font-bold mt-1 ${owned ? 'text-emerald-400' : 'text-amber-300'}">
+                        ${owned ? (equipped ? 'Equipado' : 'Equipar') : `◆ ${item.cost}`}
+                    </div>
+                `;
+                card.addEventListener('click', () => {
+                    if (owned) {
+                        save[activeKey] = item.id;
+                        if (activeShopTab === 'themes') applyTheme();
+                        persistSave();
+                        renderShop();
+                        showToast(`Equipado: ${item.name}`);
+                    } else if (save.credits >= item.cost) {
+                        save.credits -= item.cost;
+                        save[ownedKey].push(item.id);
+                        save[activeKey] = item.id;
+                        if (activeShopTab === 'themes') applyTheme();
+                        persistSave();
+                        document.getElementById('shop-credits').textContent = save.credits;
+                        document.getElementById('menu-credits').textContent = save.credits;
+                        renderShop();
+                        AudioEngine.playWin();
+                        showToast(`¡Desbloqueado ${item.name}!`);
+                    } else {
+                        showToast('Créditos insuficientes');
+                    }
+                });
+                container.appendChild(card);
+            });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2200);
+        }
+
+        function toggleMute() {
+            save.muted = !save.muted;
+            persistSave();
+            document.querySelectorAll('.sound-icon').forEach(el => el.textContent = save.muted ? '🔇' : '🔊');
+        }
+
+        // --- 9. EVENTOS ---
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (gameState === 'playing') {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    togglePolarity();
+                } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
+                    triggerDash();
+                } else if (e.code === 'Escape' || e.code === 'KeyP') {
+                    gameState = 'paused';
+                    showScreen('pause');
+                }
+            }
+        });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        canvas.addEventListener('pointerdown', e => {
+            if (gameState !== 'playing') return;
+            AudioEngine.init();
+            isPointerDown = true;
+            usePointerTarget = true;
+            player.targetX = e.clientX;
+            player.targetY = e.clientY;
+        });
+        canvas.addEventListener('pointermove', e => {
+            if (gameState !== 'playing' || !isPointerDown) return;
+            player.targetX = e.clientX;
+            player.targetY = e.clientY;
+        });
+        window.addEventListener('pointerup', () => { isPointerDown = false; });
+
+        // Botones táctiles HUD
+        document.getElementById('btn-polarity-touch').addEventListener('click', togglePolarity);
+        document.getElementById('btn-dash-touch').addEventListener('click', triggerDash);
+        document.getElementById('btn-mute-hud').addEventListener('click', toggleMute);
+        document.getElementById('btn-mute-menu').addEventListener('click', toggleMute);
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            if (gameState === 'playing') { gameState = 'paused'; showScreen('pause'); }
+        });
+        document.getElementById('btn-resume').addEventListener('click', () => {
+            gameState = 'playing'; showScreen('none');
+        });
+        document.getElementById('btn-restart-pause').addEventListener('click', () => startGame(currentLevel, isEndless));
+        document.getElementById('btn-menu-pause').addEventListener('click', () => {
+            gameState = 'menu';
+            document.getElementById('hud').classList.add('hidden');
+            showScreen('menu');
+        });
+
+        // Menú principal
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            if (btn.dataset.diff === save.difficulty) {
+                btn.classList.add('border-cyan-400', 'bg-cyan-400/20');
+            } else {
+                btn.classList.remove('border-cyan-400', 'bg-cyan-400/20');
+            }
+            btn.addEventListener('click', () => {
+                save.difficulty = btn.dataset.diff;
+                persistSave();
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('border-cyan-400', 'bg-cyan-400/20'));
+                btn.classList.add('border-cyan-400', 'bg-cyan-400/20');
+            });
+        });
+
+        document.getElementById('btn-play-levels').addEventListener('click', () => {
+            renderLevelsGrid();
+            showScreen('levels');
+        });
+        document.getElementById('btn-play-endless').addEventListener('click', () => startGame(null, true));
+        document.getElementById('btn-open-shop').addEventListener('click', () => {
+            renderShop();
+            showScreen('shop');
+        });
+        document.getElementById('btn-back-from-levels').addEventListener('click', () => showScreen('menu'));
+        document.getElementById('btn-back-from-shop').addEventListener('click', () => showScreen('menu'));
+
+        document.querySelectorAll('.shop-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                activeShopTab = tab.dataset.tab;
+                document.querySelectorAll('.shop-tab').forEach(t => t.classList.remove('border-cyan-400', 'bg-cyan-400/20'));
+                tab.classList.add('border-cyan-400', 'bg-cyan-400/20');
+                renderShop();
+            });
+        });
+
+        // Resultados
+        document.getElementById('btn-res-retry').addEventListener('click', () => startGame(currentLevel, isEndless));
+        document.getElementById('btn-res-next').addEventListener('click', () => {
+            const next = LEVELS.find(l => l.id === currentLevel.id + 1);
+            if (next) startGame(next, false);
+        });
+        document.getElementById('btn-res-menu').addEventListener('click', () => {
+            gameState = 'menu';
+            showScreen('menu');
+        });
+        document.getElementById('btn-res-share').addEventListener('click', () => {
+            const text = `⚡ PULSE: SYNC ⚡\n🏆 Puntos: ${score.toLocaleString()}\n🔥 Combo Máx: x${maxCombo}\n${isEndless ? '∞ Modo Infinito' : `📍 Nivel ${currentLevel.id}`}\n¿Puedes superar mi récord?`;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('¡Récord copiado para compartir!');
+        });
+
+        // Arranque
+        window.onload = function () {
+            applyTheme();
+            document.querySelectorAll('.sound-icon').forEach(el => el.textContent = save.muted ? '🔇' : '🔊');
+            document.getElementById('menu-credits').textContent = save.credits;
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
