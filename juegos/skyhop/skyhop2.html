@@ -1,0 +1,1824 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SKY HOP: SQUAD</title>
+<style>
+  :root {
+    --glass-bg: rgba(255, 255, 255, 0.22);
+    --glass-border: rgba(255, 255, 255, 0.45);
+    --glass-shadow: 0 8px 32px rgba(31, 38, 135, 0.16);
+    --text-dark: #2a2438;
+    --text-soft: #4e4563;
+    --accent: #ff7eb3;
+    --accent-gold: #ffd166;
+    --radius: 20px;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--text-dark);
+    background: #ffd6e0;
+    touch-action: none;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Capas de UI */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 20;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.98);
+  }
+
+  .glass-card {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1.5px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 18px 50px rgba(42, 36, 56, 0.16);
+    border-radius: 28px;
+    padding: 24px 22px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 92vh;
+    overflow-y: auto;
+    text-align: center;
+  }
+
+  .title {
+    font-size: clamp(2rem, 7vw, 2.8rem);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 0.98;
+    background: linear-gradient(135deg, #ff5d9e 0%, #845ec2 55%, #00c2ba 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 10px rgba(255, 93, 158, 0.2));
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-soft);
+    margin-bottom: 16px;
+  }
+
+  /* Pills y badges */
+  .top-stats {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--text-dark);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 4px 12px rgba(42, 36, 56, 0.08);
+  }
+
+  /* Botones */
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 800;
+    border-radius: 18px;
+    padding: 13px 18px;
+    font-size: 0.95rem;
+    transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn:active {
+    transform: scale(0.95);
+  }
+
+  .btn-primary {
+    width: 100%;
+    background: linear-gradient(135deg, #ff6fa8, #ff8fab);
+    color: #fff;
+    box-shadow: 0 10px 24px rgba(255, 111, 168, 0.42);
+    font-size: 1.05rem;
+    padding: 15px 20px;
+  }
+
+  .btn-secondary {
+    background: linear-gradient(135deg, #7e6bc4, #a084dc);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(126, 107, 196, 0.35);
+  }
+
+  .btn-mint {
+    background: linear-gradient(135deg, #2ec4b6, #56cfe1);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(46, 196, 182, 0.35);
+  }
+
+  .btn-soft {
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--text-dark);
+    border: 1.5px solid rgba(42, 36, 56, 0.08);
+    box-shadow: 0 4px 12px rgba(42, 36, 56, 0.07);
+  }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  /* Selector de dificultad */
+  .seg-control {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: rgba(42, 36, 56, 0.07);
+    padding: 5px;
+    border-radius: 16px;
+    margin-bottom: 16px;
+  }
+
+  .seg-btn {
+    border: none;
+    background: transparent;
+    padding: 8px 6px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--text-soft);
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .seg-btn.active {
+    background: #fff;
+    color: var(--text-dark);
+    box-shadow: 0 4px 10px rgba(42, 36, 56, 0.12);
+  }
+
+  /* Personajes */
+  .squad-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin: 12px 0 16px;
+  }
+
+  .char-card {
+    background: rgba(255, 255, 255, 0.75);
+    border: 2px solid transparent;
+    border-radius: 18px;
+    padding: 12px 10px;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+  }
+
+  .char-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .char-card.selected {
+    border-color: #ff6fa8;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 8px 20px rgba(255, 111, 168, 0.25);
+  }
+
+  .char-card.locked {
+    opacity: 0.85;
+  }
+
+  .char-avatar {
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 6px;
+    display: block;
+  }
+
+  .char-name {
+    font-weight: 900;
+    font-size: 0.92rem;
+    margin-bottom: 2px;
+  }
+
+  .char-perk {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-soft);
+    line-height: 1.25;
+    min-height: 2.3em;
+  }
+
+  .char-badge {
+    margin-top: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    background: rgba(42, 36, 56, 0.08);
+    color: var(--text-dark);
+  }
+
+  .char-card.selected .char-badge {
+    background: #ff6fa8;
+    color: #fff;
+  }
+
+  .char-card.locked .char-badge {
+    background: #ffd166;
+    color: #4f3900;
+  }
+
+  /* Grid de Niveles */
+  .levels-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+    margin: 12px 0 16px;
+    text-align: left;
+  }
+
+  .lvl-card {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1.5px solid rgba(255, 255, 255, 0.95);
+    border-radius: 16px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+  }
+
+  .lvl-card:hover:not(.locked) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(42, 36, 56, 0.12);
+  }
+
+  .lvl-card.locked {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .lvl-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 900;
+    font-size: 0.86rem;
+    margin-bottom: 3px;
+  }
+
+  .lvl-goal {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-soft);
+    line-height: 1.25;
+  }
+
+  /* HUD en juego */
+  #hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px 14px 16px;
+  }
+
+  #hud.hidden {
+    display: none;
+  }
+
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .hud-box {
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1.5px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    border-radius: 18px;
+    padding: 8px 13px;
+    color: #fff;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.22);
+    font-weight: 800;
+  }
+
+  .hud-goal-wrap {
+    flex: 1;
+    max-width: 240px;
+  }
+
+  .hud-goal-text {
+    font-size: 0.72rem;
+    opacity: 0.95;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 8px;
+    background: rgba(0,0,0,0.22);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ffd166, #ff7eb3);
+    border-radius: 999px;
+    transition: width 0.12s linear;
+  }
+
+  .hud-actions {
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    border: 1.5px solid var(--glass-border);
+    background: var(--glass-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff;
+    font-size: 1.05rem;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    box-shadow: var(--glass-shadow);
+  }
+
+  .icon-btn:active {
+    transform: scale(0.92);
+  }
+
+  .hud-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
+  .double-jump-btn {
+    pointer-events: auto;
+    position: relative;
+    overflow: hidden;
+    min-width: 138px;
+    padding: 12px 16px;
+    border-radius: 20px;
+    border: 2px solid rgba(255, 255, 255, 0.75);
+    background: rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #fff;
+    font-weight: 900;
+    font-size: 0.85rem;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.28);
+    box-shadow: 0 10px 24px rgba(31,38,135,0.22);
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.2s ease;
+  }
+
+  .double-jump-btn.ready {
+    background: linear-gradient(135deg, rgba(255,111,168,0.88), rgba(132,94,194,0.88));
+    box-shadow: 0 10px 28px rgba(255, 111, 168, 0.45);
+  }
+
+  .double-jump-btn:active {
+    transform: scale(0.94);
+  }
+
+  .dj-track {
+    margin-top: 5px;
+    width: 100%;
+    height: 6px;
+    background: rgba(0,0,0,0.25);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .dj-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #ffe066, #ffffff);
+    border-radius: 999px;
+  }
+
+  .touch-hint {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: rgba(255,255,255,0.9);
+    text-shadow: 0 1px 4px rgba(0,0,0,0.25);
+    background: rgba(0,0,0,0.16);
+    padding: 6px 10px;
+    border-radius: 12px;
+    backdrop-filter: blur(6px);
+  }
+
+  .combo-pill {
+    display: inline-block;
+    margin-top: 4px;
+    background: linear-gradient(135deg, #ffd166, #ff8fab);
+    color: #3b1d36;
+    font-size: 0.72rem;
+    font-weight: 900;
+    padding: 3px 9px;
+    border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(255, 209, 102, 0.4);
+  }
+  .combo-pill.hidden { display: none; }
+
+  .result-emoji {
+    font-size: 3rem;
+    margin-bottom: 6px;
+  }
+
+  .result-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 14px 0 18px;
+  }
+
+  .stat-tile {
+    background: rgba(255,255,255,0.82);
+    border-radius: 14px;
+    padding: 10px 6px;
+  }
+
+  .stat-val {
+    font-size: 1.15rem;
+    font-weight: 900;
+    color: var(--text-dark);
+  }
+
+  .stat-lbl {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-soft);
+  }
+
+  .tiny-note {
+    font-size: 0.72rem;
+    color: var(--text-soft);
+    margin-top: 10px;
+    font-weight: 600;
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .modal-title {
+    font-size: 1.35rem;
+    font-weight: 900;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD en partida -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-box hud-goal-wrap">
+        <div class="hud-goal-text">
+          <span id="hudModeLabel">NV. 1</span>
+          <span id="hudProgressLabel">0 / 120m</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="hudProgressBar"></div>
+        </div>
+        <div class="combo-pill hidden" id="hudCombo">🔥 COMBO x2</div>
+      </div>
+
+      <div class="hud-box" style="text-align:center;">
+        <div style="font-size:0.65rem;opacity:.85;">ESTRELLAS</div>
+        <div style="font-size:1rem;">⭐ <span id="hudStars">0</span></div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="icon-btn" id="btnMuteHud" title="Audio">🔊</button>
+        <button class="icon-btn" id="btnPause" title="Pausa">⏸</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="touch-hint">A/D • ←/→ • Arrastra</div>
+      <button class="double-jump-btn ready" id="btnDoubleJump">
+        ⚡ DOBLE SALTO
+        <div class="dj-track"><div class="dj-fill" id="djFill"></div></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- MENÚ PRINCIPAL -->
+  <div class="overlay" id="screenMenu">
+    <div class="glass-card">
+      <div class="title">SKY HOP:<br>SQUAD</div>
+      <div class="subtitle">Salta, combina poderes y conquista las nubes</div>
+
+      <div class="top-stats">
+        <div class="pill">⭐ <span id="menuTotalStars">0</span></div>
+        <div class="pill">🏆 <span id="menuBestHeight">0m</span></div>
+        <div class="pill">🔓 Nv. <span id="menuUnlocked">1</span>/10</div>
+      </div>
+
+      <div style="font-size:0.75rem;font-weight:800;color:var(--text-soft);margin-bottom:6px;">DIFICULTAD</div>
+      <div class="seg-control" id="diffControl">
+        <button class="seg-btn" data-diff="easy">Fácil</button>
+        <button class="seg-btn active" data-diff="normal">Normal</button>
+        <button class="seg-btn" data-diff="extreme">Extremo</button>
+      </div>
+
+      <button class="btn btn-primary" id="btnPlayNext">▶ JUGAR NIVEL <span id="btnNextLvlNum">1</span></button>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="btnOpenLevels">🗺️ Niveles</button>
+        <button class="btn btn-mint" id="btnOpenSquad">🐾 Squad</button>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-soft" id="btnPlayEndless">∞ Infinito</button>
+        <button class="btn btn-soft" id="btnMuteMenu">🔊 Audio: ON</button>
+      </div>
+
+      <div class="tiny-note">Espacio / W / ↑ / Doble toque para Doble Salto</div>
+    </div>
+  </div>
+
+  <!-- SELECTOR DE PERSONAJES (ARMARIO) -->
+  <div class="overlay hidden" id="screenSquad">
+    <div class="glass-card">
+      <div class="modal-header">
+        <div class="modal-title">🐾 Tu Squad</div>
+        <div class="pill">⭐ <span id="squadStars">0</span></div>
+      </div>
+      <div class="subtitle" style="margin-bottom:6px;">Cada personaje tiene una ventaja real</div>
+      <div class="squad-grid" id="squadGrid"></div>
+      <button class="btn btn-primary" id="btnCloseSquad">Listo</button>
+    </div>
+  </div>
+
+  <!-- SELECTOR DE NIVELES -->
+  <div class="overlay hidden" id="screenLevels">
+    <div class="glass-card">
+      <div class="modal-header">
+        <div class="modal-title">🗺️ Niveles</div>
+        <div class="pill">⭐ <span id="levelsStars">0</span></div>
+      </div>
+      <div class="levels-grid" id="levelsGrid"></div>
+      <button class="btn btn-soft" style="width:100%;" id="btnCloseLevels">Volver</button>
+    </div>
+  </div>
+
+  <!-- PAUSA -->
+  <div class="overlay hidden" id="screenPause">
+    <div class="glass-card">
+      <div class="modal-title" style="margin-bottom:14px;">⏸ Pausa</div>
+      <button class="btn btn-primary" id="btnResume" style="margin-bottom:10px;">▶ Continuar</button>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="btnRestartPause">↺ Reiniciar</button>
+        <button class="btn btn-soft" id="btnMenuPause">🏠 Menú</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTADO (Victoria / Derrota) -->
+  <div class="overlay hidden" id="screenResult">
+    <div class="glass-card">
+      <div class="result-emoji" id="resEmoji">🎉</div>
+      <div class="modal-title" id="resTitle">¡Nivel Completado!</div>
+      <div class="subtitle" id="resSubtitle">¡Gran salto en equipo!</div>
+
+      <div class="result-stats">
+        <div class="stat-tile">
+          <div class="stat-val" id="resHeight">0m</div>
+          <div class="stat-lbl">Altura</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-val" id="resStars">+0</div>
+          <div class="stat-lbl">Estrellas</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-val" id="resCombo">x1</div>
+          <div class="stat-lbl">Combo Máx</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="btnResPrimary">Siguiente Nivel ▶</button>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="btnResRetry">↺ Reintentar</button>
+        <button class="btn btn-soft" id="btnResMenu">🏠 Menú</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================
+  // 1. DATOS DE PERSONAJES, BIOMAS, DIFICULTADES Y NIVELES
+  // =========================================================
+  const CHARACTERS = [
+    {
+      id: 'mochi',
+      name: 'Mochi',
+      cost: 0,
+      color: '#ff9ebb',
+      earColor: '#ff7aa2',
+      cheekColor: '#ff5d8f',
+      perk: 'Equilibrado y ágil',
+      moveSpeed: 1.0,
+      jumpPower: 1.0,
+      djCooldown: 3.4,
+      style: 'mochi'
+    },
+    {
+      id: 'kitsu',
+      name: 'Kitsu',
+      cost: 50,
+      color: '#ff9b54',
+      earColor: '#ff7b29',
+      cheekColor: '#ffd166',
+      perk: '+22% agilidad horizontal',
+      moveSpeed: 1.22,
+      jumpPower: 1.0,
+      djCooldown: 3.3,
+      style: 'kitsu'
+    },
+    {
+      id: 'boba',
+      name: 'Boba',
+      cost: 120,
+      color: '#f4e1c1',
+      earColor: '#d9b99b',
+      cheekColor: '#ffadad',
+      perk: '+16% potencia de salto',
+      moveSpeed: 0.98,
+      jumpPower: 1.16,
+      djCooldown: 3.3,
+      style: 'boba'
+    },
+    {
+      id: 'nova',
+      name: 'Nova',
+      cost: 250,
+      color: '#b892ff',
+      earColor: '#8e62e6',
+      cheekColor: '#80ffdb',
+      perk: 'Doble salto -42% recarga',
+      moveSpeed: 1.06,
+      jumpPower: 1.04,
+      djCooldown: 1.95,
+      style: 'nova'
+    }
+  ];
+
+  // Biomas con degradados suaves
+  const BIOMES = [
+    { name: 'Amanecer pastel', top: '#a8dadc', mid: '#ffd6e0', bot: '#ffe5b4', cloud: 'rgba(255,255,255,0.72)', stars: false, aurora: false },
+    { name: 'Cielo de día',    top: '#4ea8de', mid: '#80ed99', bot: '#d9f9ff', cloud: 'rgba(255,255,255,0.82)', stars: false, aurora: false },
+    { name: 'Atardecer coral', top: '#7b2cbf', mid: '#ff6b6b', bot: '#ffd166', cloud: 'rgba(255,224,200,0.58)', stars: true,  aurora: false },
+    { name: 'Noche estrellada',top: '#10002b', mid: '#240046', bot: '#3c096c', cloud: 'rgba(180,160,255,0.22)', stars: true,  aurora: false },
+    { name: 'Aurora boreal',   top: '#0b132b', mid: '#1c2541', bot: '#06d6a0', cloud: 'rgba(140,255,230,0.24)', stars: true,  aurora: true  }
+  ];
+
+  const DIFFICULTIES = {
+    easy:    { label: 'Fácil',   moveMult: 0.72, fragileChance: 0.10, movingChance: 0.14, springChance: 0.16, gapMult: 0.86, widthMult: 1.15 },
+    normal:  { label: 'Normal',  moveMult: 1.00, fragileChance: 0.20, movingChance: 0.24, springChance: 0.12, gapMult: 1.00, widthMult: 1.00 },
+    extreme: { label: 'Extremo', moveMult: 1.38, fragileChance: 0.30, movingChance: 0.34, springChance: 0.10, gapMult: 1.10, widthMult: 0.86 }
+  };
+
+  // 10 Niveles con objetivos claros
+  const LEVELS = [
+    { id: 1,  biome: 0, type: 'height', target: 110, desc: 'Alcanza 110m',          bonusStars: 10 },
+    { id: 2,  biome: 0, type: 'stars',  target: 8,   desc: 'Recoge 8 estrellas',    bonusStars: 12 },
+    { id: 3,  biome: 1, type: 'height', target: 180, desc: 'Alcanza 180m',          bonusStars: 15 },
+    { id: 4,  biome: 1, type: 'combo',  target: 4,   desc: 'Logra combo x4',        bonusStars: 18 },
+    { id: 5,  biome: 2, type: 'stars',  target: 14,  desc: 'Recoge 14 estrellas',   bonusStars: 22 },
+    { id: 6,  biome: 2, type: 'height', target: 260, desc: 'Alcanza 260m',          bonusStars: 25 },
+    { id: 7,  biome: 3, type: 'combo',  target: 6,   desc: 'Logra combo x6',        bonusStars: 30 },
+    { id: 8,  biome: 3, type: 'stars',  target: 20,  desc: 'Recoge 20 estrellas',   bonusStars: 35 },
+    { id: 9,  biome: 4, type: 'height', target: 360, desc: 'Alcanza 360m',          bonusStars: 45 },
+    { id: 10, biome: 4, type: 'combo',  target: 8,   desc: 'Combo x8 hacia la aurora', bonusStars: 60 }
+  ];
+
+  // =========================================================
+  // 2. GUARDADO EN LOCALSTORAGE
+  // =========================================================
+  const SAVE_KEY = 'sky_hop_squad_save_v1';
+  const defaultSave = {
+    stars: 0,
+    bestHeight: 0,
+    unlockedLevel: 1,
+    ownedChars: ['mochi'],
+    equippedChar: 'mochi',
+    difficulty: 'normal',
+    muted: false,
+    completedLevels: []
+  };
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return { ...defaultSave };
+      return { ...defaultSave, ...JSON.parse(raw) };
+    } catch {
+      return { ...defaultSave };
+    }
+  }
+
+  let save = loadSave();
+  function persist() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
+  }
+
+  function getChar(id = save.equippedChar) {
+    return CHARACTERS.find(c => c.id === id) || CHARACTERS[0];
+  }
+
+  // =========================================================
+  // 3. AUDIO SINTETIZADO (Web Audio API)
+  // =========================================================
+  const AudioFX = {
+    ctx: null,
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    },
+    tone(freq, endFreq, dur, type = 'sine', vol = 0.14) {
+      if (save.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    },
+    jump()    { this.tone(310, 560, 0.12, 'triangle', 0.12); },
+    djump()   { this.tone(420, 820, 0.16, 'sine', 0.14); },
+    spring()  { this.tone(240, 1080, 0.28, 'triangle', 0.16); },
+    breakP()  { this.tone(220, 85, 0.14, 'square', 0.08); },
+    star()    {
+      this.tone(784, 1046, 0.09, 'sine', 0.13);
+      setTimeout(() => this.tone(1174, 1568, 0.14, 'sine', 0.12), 55);
+    },
+    win()     {
+      [523, 659, 784, 1046].forEach((f, i) =>
+        setTimeout(() => this.tone(f, f * 1.03, 0.22, 'triangle', 0.14), i * 80)
+      );
+    },
+    lose()    {
+      [340, 280, 210].forEach((f, i) =>
+        setTimeout(() => this.tone(f, f * 0.85, 0.2, 'sawtooth', 0.09), i * 95)
+      );
+    }
+  };
+
+  // =========================================================
+  // 4. CANVAS Y ESTADO DEL JUEGO
+  // =========================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Estado global
+  let state = 'menu'; // menu | playing | paused | result
+  let mode = 'level'; // level | endless
+  let currentLevel = LEVELS[0];
+  let lastTime = performance.now();
+
+  // Entidades
+  let player = null;
+  let platforms = [];
+  let stars = [];
+  let particles = [];
+  let clouds = [];
+  let bgStars = [];
+  let cameraY = 0;
+  let highestWorldY = 0;
+  let runHeight = 0;
+  let runStars = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let boostTrailTimer = 0;
+  let screenShake = 0;
+  let auroraPhase = 0;
+
+  // Controles
+  const keys = { left: false, right: false };
+  let pointerActive = false;
+  let pointerX = 0;
+  let lastTapTime = 0;
+
+  function initBackdrop() {
+    clouds = [];
+    for (let i = 0; i < 12; i++) {
+      clouds.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        w: 80 + Math.random() * 110,
+        h: 28 + Math.random() * 22,
+        speed: 8 + Math.random() * 14,
+        parallax: 0.15 + Math.random() * 0.25
+      });
+    }
+    bgStars = [];
+    for (let i = 0; i < 55; i++) {
+      bgStars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 1 + Math.random() * 2,
+        tw: Math.random() * Math.PI * 2
+      });
+    }
+  }
+  initBackdrop();
+
+  // =========================================================
+  // 5. GENERACIÓN DE PLATAFORMAS Y REINICIO DE PARTIDA
+  // =========================================================
+  function startRun(runMode, levelIndex = 0) {
+    AudioFX.init();
+    mode = runMode;
+    currentLevel = LEVELS[Math.min(levelIndex, LEVELS.length - 1)];
+    const ch = getChar();
+
+    state = 'playing';
+    cameraY = 0;
+    runHeight = 0;
+    runStars = 0;
+    combo = 0;
+    maxCombo = 0;
+    boostTrailTimer = 0;
+    screenShake = 0;
+
+    player = {
+      x: W / 2,
+      y: H - 140,
+      vx: 0,
+      vy: -640 * ch.jumpPower,
+      r: 22,
+      squashX: 1,
+      squashY: 1,
+      facing: 1,
+      djTimer: 0, // 0 = listo
+      djMax: ch.djCooldown
+    };
+
+    highestWorldY = player.y;
+    platforms = [];
+    stars = [];
+    particles = [];
+
+    // Plataforma inicial segura
+    platforms.push({
+      x: W / 2 - 58,
+      y: H - 70,
+      w: 116,
+      h: 18,
+      type: 'normal',
+      vx: 0,
+      broken: false,
+      bounce: 0
+    });
+
+    // Generar hacia arriba
+    let topY = H - 70;
+    for (let i = 0; i < 24; i++) {
+      topY = spawnNextPlatform(topY, i < 3);
+    }
+
+    showScreen(null);
+    document.getElementById('hud').classList.remove('hidden');
+    updateHUD();
+  }
+
+  function spawnNextPlatform(prevY, forceNormal = false) {
+    const diff = DIFFICULTIES[save.difficulty];
+    const gap = (68 + Math.random() * 44) * diff.gapMult;
+    const y = prevY - gap;
+    const baseW = (76 + Math.random() * 28) * diff.widthMult;
+    const w = Math.min(Math.max(baseW, 56), W * 0.34);
+    const margin = 14;
+    const x = margin + Math.random() * Math.max(10, W - w - margin * 2);
+
+    let type = 'normal';
+    if (!forceNormal) {
+      const r = Math.random();
+      if (r < diff.springChance) type = 'spring';
+      else if (r < diff.springChance + diff.fragileChance) type = 'fragile';
+      else if (r < diff.springChance + diff.fragileChance + diff.movingChance) type = 'moving';
+    }
+
+    const p = {
+      x, y, w, h: 16,
+      type,
+      vx: type === 'moving' ? (65 + Math.random() * 65) * diff.moveMult * (Math.random() < 0.5 ? 1 : -1) : 0,
+      broken: false,
+      bounce: 0
+    };
+    platforms.push(p);
+
+    // Estrellas de riesgo-recompensa
+    if (Math.random() < (type === 'fragile' || type === 'moving' ? 0.55 : 0.30)) {
+      stars.push({
+        x: x + w / 2,
+        y: y - 34 - Math.random() * 26,
+        r: 12,
+        collected: false,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    return y;
+  }
+
+  function triggerDoubleJump() {
+    if (state !== 'playing' || !player) return;
+    if (player.djTimer > 0) return;
+    const ch = getChar();
+    player.vy = -660 * ch.jumpPower;
+    player.djTimer = player.djMax;
+    player.squashX = 0.72;
+    player.squashY = 1.32;
+    AudioFX.djump();
+    spawnBurst(player.x, player.y + player.r * 0.6, '#fff', 12, 180);
+    spawnBurst(player.x, player.y + player.r * 0.6, ch.color, 10, 220);
+  }
+
+  // =========================================================
+  // 6. PARTÍCULAS
+  // =========================================================
+  function spawnBurst(x, y, color, count = 10, speed = 150) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 40 + Math.random() * speed;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - 30,
+        r: 2.5 + Math.random() * 4,
+        color,
+        life: 0.38 + Math.random() * 0.28,
+        maxLife: 0.65
+      });
+    }
+  }
+
+  // =========================================================
+  // 7. UPDATE
+  // =========================================================
+  function update(dt) {
+    auroraPhase += dt;
+
+    // Nubes siempre en movimiento suave
+    for (const c of clouds) {
+      c.x += c.speed * dt;
+      if (c.x - c.w > W) c.x = -c.w;
+    }
+
+    if (state !== 'playing' || !player) return;
+
+    const ch = getChar();
+    const gravity = 1480;
+
+    // Cooldown doble salto
+    if (player.djTimer > 0) {
+      player.djTimer = Math.max(0, player.djTimer - dt);
+    }
+
+    // Movimiento horizontal
+    const maxSpeed = 390 * ch.moveSpeed;
+    let moveDir = 0;
+    if (keys.left) moveDir -= 1;
+    if (keys.right) moveDir += 1;
+
+    if (pointerActive && moveDir === 0) {
+      const dx = pointerX - player.x;
+      if (Math.abs(dx) > 10) {
+        moveDir = Math.max(-1, Math.min(1, dx / 70));
+      }
+    }
+
+    if (moveDir !== 0) {
+      player.vx += (moveDir * maxSpeed - player.vx) * Math.min(1, dt * 14);
+      if (Math.abs(moveDir) > 0.1) player.facing = moveDir > 0 ? 1 : -1;
+    } else {
+      player.vx *= Math.pow(0.06, dt);
+    }
+
+    const prevY = player.y;
+    player.vy += gravity * dt;
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Wrap horizontal
+    if (player.x < -player.r) player.x = W + player.r;
+    if (player.x > W + player.r) player.x = -player.r;
+
+    // Squash & stretch recovery
+    player.squashX += (1 - player.squashX) * Math.min(1, dt * 12);
+    player.squashY += (1 - player.squashY) * Math.min(1, dt * 12);
+
+    // Estela de Super Boost / Resorte
+    if (boostTrailTimer > 0) {
+      boostTrailTimer -= dt;
+      if (Math.random() < 0.85) {
+        particles.push({
+          x: player.x + (Math.random() - 0.5) * 20,
+          y: player.y + player.r * 0.6,
+          vx: (Math.random() - 0.5) * 35,
+          vy: 70 + Math.random() * 80,
+          r: 4 + Math.random() * 4,
+          color: Math.random() < 0.5 ? '#ffd166' : '#ff7eb3',
+          life: 0.32,
+          maxLife: 0.32
+        });
+      }
+    }
+
+    // Mover plataformas
+    for (const p of platforms) {
+      if (p.bounce > 0) p.bounce = Math.max(0, p.bounce - dt * 6);
+      if (p.type === 'moving' && !p.broken) {
+        p.x += p.vx * dt;
+        if (p.x < 8) { p.x = 8; p.vx = Math.abs(p.vx); }
+        if (p.x + p.w > W - 8) { p.x = W - 8 - p.w; p.vx = -Math.abs(p.vx); }
+      }
+    }
+
+    // Colisión con plataformas al caer
+    if (player.vy > 0) {
+      for (const p of platforms) {
+        if (p.broken) continue;
+        const footPrev = prevY + player.r;
+        const footNow = player.y + player.r;
+        const withinX = player.x + player.r * 0.65 > p.x && player.x - player.r * 0.65 < p.x + p.w;
+        if (withinX && footPrev <= p.y + 12 && footNow >= p.y) {
+          player.y = p.y - player.r;
+          p.bounce = 1;
+
+          if (p.type === 'spring') {
+            combo++;
+            maxCombo = Math.max(maxCombo, combo);
+            const boost = 1.48 + Math.min(combo, 6) * 0.04;
+            player.vy = -660 * ch.jumpPower * boost;
+            boostTrailTimer = 0.85;
+            screenShake = 6;
+            player.squashX = 0.66;
+            player.squashY = 1.42;
+            AudioFX.spring();
+            spawnBurst(player.x, p.y, '#ffd166', 18, 250);
+          } else if (p.type === 'fragile') {
+            combo++;
+            maxCombo = Math.max(maxCombo, combo);
+            player.vy = -635 * ch.jumpPower;
+            p.broken = true;
+            player.squashX = 1.28;
+            player.squashY = 0.74;
+            AudioFX.breakP();
+            spawnBurst(p.x + p.w / 2, p.y + 8, '#f4a261', 14, 210);
+          } else if (p.type === 'moving') {
+            combo++;
+            maxCombo = Math.max(maxCombo, combo);
+            const comboBoost = 1 + Math.min(combo, 6) * 0.03;
+            player.vy = -645 * ch.jumpPower * comboBoost;
+            player.squashX = 1.26;
+            player.squashY = 0.76;
+            AudioFX.jump();
+            spawnBurst(player.x, p.y, '#80ed99', 8, 120);
+          } else {
+            // Normal reinicia el combo suavemente si era muy bajo o mantiene si no
+            combo = 0;
+            player.vy = -640 * ch.jumpPower;
+            player.squashX = 1.26;
+            player.squashY = 0.76;
+            AudioFX.jump();
+            spawnBurst(player.x, p.y, 'rgba(255,255,255,0.9)', 6, 95);
+          }
+          break;
+        }
+      }
+    }
+
+    // Estrellas coleccionables
+    for (const s of stars) {
+      if (s.collected) continue;
+      s.phase += dt * 4;
+      const dist = Math.hypot(player.x - s.x, player.y - s.y);
+      if (dist < player.r + s.r + 8) {
+        s.collected = true;
+        runStars++;
+        AudioFX.star();
+        spawnBurst(s.x, s.y, '#ffd166', 14, 190);
+      }
+    }
+
+    // Cámara y altura
+    if (player.y < highestWorldY) {
+      highestWorldY = player.y;
+      runHeight = Math.max(runHeight, Math.floor((H - 140 - highestWorldY) / 14));
+    }
+
+    const targetCamY = Math.min(cameraY, player.y - H * 0.42);
+    cameraY += (targetCamY - cameraY) * Math.min(1, dt * 8);
+
+    // Generar nuevas plataformas arriba
+    let minY = Infinity;
+    for (const p of platforms) if (p.y < minY) minY = p.y;
+    while (minY > cameraY - 240) {
+      minY = spawnNextPlatform(minY, false);
+    }
+
+    // Limpiar lo que queda abajo
+    platforms = platforms.filter(p => p.y < cameraY + H + 90);
+    stars = stars.filter(s => !s.collected && s.y < cameraY + H + 90);
+
+    // Partículas
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) { particles.splice(i, 1); continue; }
+      pt.vy += 380 * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+    }
+
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 22);
+
+    // Comprobar victoria en modo Nivel
+    if (mode === 'level') {
+      const lvl = currentLevel;
+      const won =
+        (lvl.type === 'height' && runHeight >= lvl.target) ||
+        (lvl.type === 'stars'  && runStars >= lvl.target)  ||
+        (lvl.type === 'combo'  && maxCombo >= lvl.target);
+      if (won) {
+        finishRun(true);
+        return;
+      }
+    }
+
+    // Comprobar caída (Game Over)
+    if (player.y - cameraY > H + 70) {
+      finishRun(false);
+      return;
+    }
+
+    updateHUD();
+  }
+
+  function finishRun(won) {
+    state = 'result';
+    document.getElementById('hud').classList.add('hidden');
+
+    let earnedStars = runStars;
+    if (runHeight > save.bestHeight) save.bestHeight = runHeight;
+
+    if (won && mode === 'level') {
+      AudioFX.win();
+      earnedStars += currentLevel.bonusStars;
+      if (!save.completedLevels.includes(currentLevel.id)) {
+        save.completedLevels.push(currentLevel.id);
+      }
+      if (currentLevel.id >= save.unlockedLevel && currentLevel.id < LEVELS.length) {
+        save.unlockedLevel = currentLevel.id + 1;
+      }
+    } else {
+      AudioFX.lose();
+    }
+
+    save.stars += earnedStars;
+    persist();
+
+    document.getElementById('resEmoji').textContent = won ? '🎉' : (mode === 'endless' ? '🏆' : '💫');
+    document.getElementById('resTitle').textContent = won
+      ? `¡Nivel ${currentLevel.id} Completado!`
+      : (mode === 'endless' ? '¡Buen intento!' : '¡Casi lo logras!');
+    document.getElementById('resSubtitle').textContent = won
+      ? `Bono de nivel: +${currentLevel.bonusStars} ⭐`
+      : (mode === 'endless' ? `Tu récord es ${save.bestHeight}m` : currentLevel.desc);
+
+    document.getElementById('resHeight').textContent = `${runHeight}m`;
+    document.getElementById('resStars').textContent = `+${earnedStars}`;
+    document.getElementById('resCombo').textContent = `x${Math.max(1, maxCombo)}`;
+
+    const btnPrimary = document.getElementById('btnResPrimary');
+    if (won && mode === 'level' && currentLevel.id < LEVELS.length) {
+      btnPrimary.textContent = `Siguiente Nivel (${currentLevel.id + 1}) ▶`;
+      btnPrimary.onclick = () => startRun('level', currentLevel.id);
+    } else {
+      btnPrimary.textContent = '↺ Jugar de nuevo';
+      btnPrimary.onclick = () => startRun(mode, currentLevel.id - 1);
+    }
+
+    showScreen('screenResult');
+  }
+
+  // =========================================================
+  // 8. DIBUJO (ESTÉTICA COZY-ARCADE PULIDA)
+  // =========================================================
+  function getActiveBiome() {
+    if (mode === 'level' && (state === 'playing' || state === 'paused' || state === 'result')) {
+      return BIOMES[currentLevel.biome];
+    }
+    const idx = Math.floor(runHeight / 120) % BIOMES.length;
+    return BIOMES[idx];
+  }
+
+  function drawCloud(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x + w * 0.25, y + h * 0.65, h * 0.48, 0, Math.PI * 2);
+    ctx.arc(x + w * 0.50, y + h * 0.42, h * 0.62, 0, Math.PI * 2);
+    ctx.arc(x + w * 0.76, y + h * 0.62, h * 0.45, 0, Math.PI * 2);
+    ctx.roundRect(x + w * 0.12, y + h * 0.55, w * 0.76, h * 0.48, h * 0.25);
+    ctx.fill();
+  }
+
+  function drawCharacter(c, x, y, r, squashX, squashY, facing, targetCtx = ctx) {
+    targetCtx.save();
+    targetCtx.translate(x, y);
+    targetCtx.scale(facing * squashX, squashY);
+
+    // Sombra suave inferior
+    targetCtx.fillStyle = 'rgba(42, 36, 56, 0.12)';
+    targetCtx.beginPath();
+    targetCtx.ellipse(0, r * 0.92, r * 0.72, r * 0.22, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Orejitas según personaje
+    targetCtx.fillStyle = c.earColor;
+    if (c.style === 'kitsu' || c.style === 'nova') {
+      // Orejas triangulares puntiagudas (zorro / gato)
+      targetCtx.beginPath();
+      targetCtx.moveTo(-r * 0.75, -r * 0.25);
+      targetCtx.lineTo(-r * 0.52, -r * 1.18);
+      targetCtx.lineTo(-r * 0.08, -r * 0.68);
+      targetCtx.closePath();
+      targetCtx.fill();
+
+      targetCtx.beginPath();
+      targetCtx.moveTo(r * 0.75, -r * 0.25);
+      targetCtx.lineTo(r * 0.52, -r * 1.18);
+      targetCtx.lineTo(r * 0.08, -r * 0.68);
+      targetCtx.closePath();
+      targetCtx.fill();
+    } else if (c.style === 'boba') {
+      // Orejas redondas de osito
+      targetCtx.beginPath();
+      targetCtx.arc(-r * 0.65, -r * 0.68, r * 0.34, 0, Math.PI * 2);
+      targetCtx.arc(r * 0.65, -r * 0.68, r * 0.34, 0, Math.PI * 2);
+      targetCtx.fill();
+    } else {
+      // Mochi con brote/orejitas suaves
+      targetCtx.beginPath();
+      targetCtx.ellipse(-r * 0.45, -r * 0.78, r * 0.26, r * 0.34, -0.25, 0, Math.PI * 2);
+      targetCtx.ellipse(r * 0.45, -r * 0.78, r * 0.26, r * 0.34, 0.25, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+
+    // Cuerpo redondeado con degradado sutil
+    const grad = targetCtx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.15, 0, 0, r * 1.1);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.28, c.color);
+    grad.addColorStop(1, c.earColor);
+    targetCtx.fillStyle = grad;
+    targetCtx.beginPath();
+    targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Brillo especular
+    targetCtx.fillStyle = 'rgba(255,255,255,0.45)';
+    targetCtx.beginPath();
+    targetCtx.ellipse(-r * 0.36, -r * 0.42, r * 0.24, r * 0.13, -0.5, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Detalle estrellita en frente para Nova
+    if (c.style === 'nova') {
+      targetCtx.fillStyle = '#ffe066';
+      targetCtx.beginPath();
+      targetCtx.arc(0, -r * 0.56, r * 0.12, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+
+    // Mejillas
+    targetCtx.fillStyle = c.cheekColor;
+    targetCtx.globalAlpha = 0.65;
+    targetCtx.beginPath();
+    targetCtx.ellipse(-r * 0.46, r * 0.14, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
+    targetCtx.ellipse(r * 0.46, r * 0.14, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.globalAlpha = 1;
+
+    // Ojos expresivos
+    targetCtx.fillStyle = '#2a2438';
+    targetCtx.beginPath();
+    targetCtx.arc(-r * 0.30, -r * 0.05, r * 0.13, 0, Math.PI * 2);
+    targetCtx.arc(r * 0.30, -r * 0.05, r * 0.13, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Brillo en los ojos
+    targetCtx.fillStyle = '#fff';
+    targetCtx.beginPath();
+    targetCtx.arc(-r * 0.34, -r * 0.10, r * 0.05, 0, Math.PI * 2);
+    targetCtx.arc(r * 0.26, -r * 0.10, r * 0.05, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // Boquita cute
+    targetCtx.strokeStyle = '#2a2438';
+    targetCtx.lineWidth = Math.max(1.8, r * 0.08);
+    targetCtx.lineCap = 'round';
+    targetCtx.beginPath();
+    targetCtx.arc(0, r * 0.08, r * 0.13, 0.2, Math.PI - 0.2);
+    targetCtx.stroke();
+
+    targetCtx.restore();
+  }
+
+  function drawStarShape(x, y, r, rot = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = '#ffd166';
+    ctx.shadowColor = 'rgba(255, 209, 102, 0.75)';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const ang = (i * Math.PI) / 5 - Math.PI / 2;
+      const rad = i % 2 === 0 ? r : r * 0.46;
+      const px = Math.cos(ang) * rad;
+      const py = Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function render() {
+    const biome = getActiveBiome();
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, biome.top);
+    grad.addColorStop(0.55, biome.mid);
+    grad.addColorStop(1, biome.bot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Estrellas de fondo
+    if (biome.stars) {
+      for (const s of bgStars) {
+        const a = 0.45 + 0.45 * Math.sin(auroraPhase * 2 + s.tw);
+        ctx.fillStyle = `rgba(255,255,255,${a})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Aurora boreal
+    if (biome.aurora) {
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      const ag = ctx.createLinearGradient(0, H * 0.1, W, H * 0.55);
+      ag.addColorStop(0, '#06d6a0');
+      ag.addColorStop(0.5, '#72efdd');
+      ag.addColorStop(1, '#c77dff');
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.3);
+      for (let x = 0; x <= W; x += 40) {
+        ctx.lineTo(x, H * 0.26 + Math.sin(x * 0.01 + auroraPhase) * 35);
+      }
+      ctx.lineTo(W, H * 0.55);
+      ctx.lineTo(0, H * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Nubes en paralaje
+    for (const c of clouds) {
+      const py = ((c.y - cameraY * c.parallax) % (H + 140) + (H + 140)) % (H + 140) - 70;
+      drawCloud(c.x, py, c.w, c.h, biome.cloud);
+    }
+
+    if (state === 'menu' && !player) {
+      // Pequeña vista previa del personaje flotando en el fondo
+      const ch = getChar();
+      const floatY = H * 0.17 + Math.sin(auroraPhase * 2.5) * 10;
+      drawCharacter(ch, W / 2, floatY, 26, 1, 1, 1);
+      return;
+    }
+
+    ctx.save();
+    if (screenShake > 0) {
+      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+    ctx.translate(0, -cameraY);
+
+    // Plataformas
+    for (const p of platforms) {
+      if (p.broken) continue;
+      const by = p.y + p.bounce * 5;
+
+      // Sombra
+      ctx.fillStyle = 'rgba(42, 36, 56, 0.14)';
+      ctx.beginPath();
+      ctx.roundRect(p.x, by + 5, p.w, p.h, 10);
+      ctx.fill();
+
+      // Color por tipo
+      if (p.type === 'normal') {
+        ctx.fillStyle = '#ffffff';
+      } else if (p.type === 'moving') {
+        ctx.fillStyle = '#80ed99';
+      } else if (p.type === 'fragile') {
+        ctx.fillStyle = '#ffd6a5';
+      } else if (p.type === 'spring') {
+        ctx.fillStyle = '#ff9ebb';
+      }
+
+      ctx.beginPath();
+      ctx.roundRect(p.x, by, p.w, p.h, 10);
+      ctx.fill();
+
+      // Detalle superior brillante
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath();
+      ctx.roundRect(p.x + 6, by + 2, p.w - 12, 5, 4);
+      ctx.fill();
+
+      // Icono de resorte
+      if (p.type === 'spring') {
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.roundRect(p.x + p.w * 0.25, by - 8, p.w * 0.5, 9, 5);
+        ctx.fill();
+      }
+      // Grieta de frágil
+      if (p.type === 'fragile') {
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x + p.w * 0.45, by + 2);
+        ctx.lineTo(p.x + p.w * 0.52, by + p.h * 0.55);
+        ctx.lineTo(p.x + p.w * 0.42, by + p.h - 2);
+        ctx.stroke();
+      }
+    }
+
+    // Estrellas
+    for (const s of stars) {
+      if (s.collected) continue;
+      drawStarShape(s.x, s.y + Math.sin(s.phase) * 5, s.r, Math.sin(s.phase * 0.8) * 0.35);
+    }
+
+    // Partículas
+    for (const pt of particles) {
+      const a = Math.max(0, pt.life / pt.maxLife);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Personaje
+    if (player) {
+      drawCharacter(getChar(), player.x, player.y, player.r, player.squashX, player.squashY, player.facing);
+    }
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.035, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // =========================================================
+  // 9. UI, HUD Y EVENTOS
+  // =========================================================
+  function showScreen(id) {
+    ['screenMenu', 'screenSquad', 'screenLevels', 'screenPause', 'screenResult'].forEach(s => {
+      document.getElementById(s).classList.toggle('hidden', s !== id);
+    });
+    if (id === 'screenMenu') refreshMenu();
+  }
+
+  function refreshMenu() {
+    document.getElementById('menuTotalStars').textContent = save.stars;
+    document.getElementById('menuBestHeight').textContent = `${save.bestHeight}m`;
+    document.getElementById('menuUnlocked').textContent = save.unlockedLevel;
+    document.getElementById('btnNextLvlNum').textContent = save.unlockedLevel;
+    document.getElementById('btnMuteMenu').textContent = save.muted ? '🔇 Audio: OFF' : '🔊 Audio: ON';
+    document.getElementById('btnMuteHud').textContent = save.muted ? '🔇' : '🔊';
+
+    document.querySelectorAll('#diffControl .seg-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.diff === save.difficulty);
+    });
+  }
+
+  function updateHUD() {
+    document.getElementById('hudStars').textContent = runStars;
+    const modeLbl = document.getElementById('hudModeLabel');
+    const progLbl = document.getElementById('hudProgressLabel');
+    const progBar = document.getElementById('hudProgressBar');
+
+    if (mode === 'level') {
+      const lvl = currentLevel;
+      modeLbl.textContent = `NV. ${lvl.id}`;
+      let cur = 0, unit = '';
+      if (lvl.type === 'height') { cur = runHeight; unit = 'm'; }
+      else if (lvl.type === 'stars') { cur = runStars; unit = '⭐'; }
+      else if (lvl.type === 'combo') { cur = maxCombo; unit = 'x'; }
+      progLbl.textContent = `${Math.min(cur, lvl.target)} / ${lvl.target}${unit}`;
+      progBar.style.width = `${Math.min(100, (cur / lvl.target) * 100)}%`;
+    } else {
+      modeLbl.textContent = 'INFINITO';
+      progLbl.textContent = `${runHeight}m (🏆 ${save.bestHeight}m)`;
+      progBar.style.width = `${save.bestHeight > 0 ? Math.min(100, (runHeight / save.bestHeight) * 100) : 50}%`;
+    }
+
+    const comboEl = document.getElementById('hudCombo');
+    if (combo >= 2) {
+      comboEl.textContent = `🔥 COMBO x${combo}`;
+      comboEl.classList.remove('hidden');
+    } else {
+      comboEl.classList.add('hidden');
+    }
+
+    // Doble salto HUD
+    const djBtn = document.getElementById('btnDoubleJump');
+    const djFill = document.getElementById('djFill');
+    if (player) {
+      const ratio = 1 - player.djTimer / player.djMax;
+      djFill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
+      djBtn.classList.toggle('ready', player.djTimer <= 0);
+    }
+  }
+
+  function renderSquad() {
+    document.getElementById('squadStars').textContent = save.stars;
+    const grid = document.getElementById('squadGrid');
+    grid.innerHTML = '';
+
+    CHARACTERS.forEach(c => {
+      const owned = save.ownedChars.includes(c.id);
+      const selected = save.equippedChar === c.id;
+      const card = document.createElement('div');
+      card.className = `char-card ${selected ? 'selected' : ''} ${!owned ? 'locked' : ''}`;
+
+      const cv = document.createElement('canvas');
+      cv.width = 112; cv.height = 112;
+      cv.className = 'char-avatar';
+      const cctx = cv.getContext('2d');
+      drawCharacter(c, 56, 64, 30, 1, 1, 1, cctx);
+
+      const badgeText = selected ? '✓ Equipado' : (owned ? 'Equipar' : `⭐ ${c.cost}`);
+      card.innerHTML = `
+        <div class="char-name">${c.name}</div>
+        <div class="char-perk">${c.perk}</div>
+        <div class="char-badge">${badgeText}</div>
+      `;
+      card.prepend(cv);
+
+      card.addEventListener('click', () => {
+        AudioFX.init();
+        if (owned) {
+          save.equippedChar = c.id;
+          persist();
+          AudioFX.jump();
+          renderSquad();
+        } else if (save.stars >= c.cost) {
+          save.stars -= c.cost;
+          save.ownedChars.push(c.id);
+          save.equippedChar = c.id;
+          persist();
+          AudioFX.win();
+          renderSquad();
+        } else {
+          AudioFX.breakP();
+        }
+      });
+
+      grid.appendChild(card);
+    });
+  }
+
+  function renderLevels() {
+    document.getElementById('levelsStars').textContent = save.stars;
+    const grid = document.getElementById('levelsGrid');
+    grid.innerHTML = '';
+
+    LEVELS.forEach((lvl, idx) => {
+      const unlocked = lvl.id <= save.unlockedLevel;
+      const done = save.completedLevels.includes(lvl.id);
+      const card = document.createElement('div');
+      card.className = `lvl-card ${unlocked ? '' : 'locked'}`;
+      card.innerHTML = `
+        <div class="lvl-top">
+          <span>Nv. ${lvl.id}</span>
+          <span>${done ? '✅' : (unlocked ? '▶' : '🔒')}</span>
+        </div>
+        <div class="lvl-goal">${lvl.desc}</div>
+      `;
+      if (unlocked) {
+        card.addEventListener('click', () => startRun('level', idx));
+      }
+      grid.appendChild(card);
+    });
+  }
+
+  // Botones menú
+  document.getElementById('btnPlayNext').onclick = () => startRun('level', save.unlockedLevel - 1);
+  document.getElementById('btnPlayEndless').onclick = () => startRun('endless', 0);
+  document.getElementById('btnOpenSquad').onclick = () => { renderSquad(); showScreen('screenSquad'); };
+  document.getElementById('btnCloseSquad').onclick = () => showScreen('screenMenu');
+  document.getElementById('btnOpenLevels').onclick = () => { renderLevels(); showScreen('screenLevels'); };
+  document.getElementById('btnCloseLevels').onclick = () => showScreen('screenMenu');
+
+  document.querySelectorAll('#diffControl .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      save.difficulty = btn.dataset.diff;
+      persist();
+      refreshMenu();
+    });
+  });
+
+  function toggleMute() {
+    AudioFX.init();
+    save.muted = !save.muted;
+    persist();
+    refreshMenu();
+  }
+  document.getElementById('btnMuteMenu').onclick = toggleMute;
+  document.getElementById('btnMuteHud').onclick = toggleMute;
+
+  document.getElementById('btnPause').onclick = () => {
+    if (state === 'playing') { state = 'paused'; showScreen('screenPause'); }
+  };
+  document.getElementById('btnResume').onclick = () => {
+    if (state === 'paused') { state = 'playing'; showScreen(null); lastTime = performance.now(); }
+  };
+  document.getElementById('btnRestartPause').onclick = () => startRun(mode, currentLevel.id - 1);
+  document.getElementById('btnMenuPause').onclick = () => {
+    state = 'menu'; player = null;
+    document.getElementById('hud').classList.add('hidden');
+    showScreen('screenMenu');
+  };
+
+  document.getElementById('btnResRetry').onclick = () => startRun(mode, currentLevel.id - 1);
+  document.getElementById('btnResMenu').onclick = () => {
+    state = 'menu'; player = null;
+    showScreen('screenMenu');
+  };
+
+  document.getElementById('btnDoubleJump').addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    triggerDoubleJump();
+  });
+
+  // Teclado
+  window.addEventListener('keydown', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (state === 'playing') { e.preventDefault(); triggerDoubleJump(); }
+    }
+    if (e.code === 'Escape' && state === 'playing') {
+      state = 'paused'; showScreen('screenPause');
+    }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+  });
+
+  // Ratón / táctil
+  canvas.addEventListener('pointerdown', e => {
+    if (state !== 'playing') return;
+    AudioFX.init();
+    pointerActive = true;
+    pointerX = e.clientX;
+    const now = performance.now();
+    if (now - lastTapTime < 270) triggerDoubleJump();
+    lastTapTime = now;
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!pointerActive) return;
+    pointerX = e.clientX;
+  });
+  window.addEventListener('pointerup', () => { pointerActive = false; });
+  window.addEventListener('pointercancel', () => { pointerActive = false; });
+
+  // Inicio
+  refreshMenu();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
