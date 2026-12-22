@@ -14,14 +14,16 @@
             -webkit-user-select: none;
         }
 
-        body {
+        html, body {
             font-family: 'Fredoka', sans-serif;
             margin: 0;
             padding: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
             overflow: hidden;
+            overscroll-behavior: none;
             background: linear-gradient(135deg, #ffe6f2 0%, #e6f0ff 50%, #f3e6ff 100%);
-            min-height: 100vh;
-            min-height: 100dvh;
             touch-action: none;
         }
 
@@ -31,17 +33,19 @@
             pointer-events: none;
             z-index: 0;
             opacity: 0.55;
+            will-change: transform;
             animation: floatSlow 12s ease-in-out infinite;
         }
         @keyframes floatSlow {
-            0%, 100% { transform: translateY(0px) rotate(0deg); }
-            50% { transform: translateY(-18px) rotate(8deg); }
+            0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+            50% { transform: translate3d(0, -18px, 0) rotate(8deg); }
         }
 
         /* Tablero estilo gominola/crema */
         .board-frame {
             background: rgba(255, 255, 255, 0.78);
             backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
             border: 4px solid #fff;
             box-shadow: 0 12px 32px rgba(255, 130, 180, 0.28), inset 0 2px 6px rgba(255, 255, 255, 0.9);
             border-radius: 26px;
@@ -51,7 +55,7 @@
             background: rgba(240, 232, 248, 0.65);
             border-radius: 10px;
             box-shadow: inset 0 2px 4px rgba(180, 150, 200, 0.22);
-            transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+            transition: background 0.1s ease, box-shadow 0.1s ease, opacity 0.1s ease;
         }
 
         .cell-highlight-clear {
@@ -88,13 +92,16 @@
             40%, 60% { transform: translate3d(4px, -1px, 0); }
         }
 
-        /* Bloque flotante arrastrado */
+        /* Bloque flotante arrastrado (GPU accelerated) */
         #drag-layer {
             position: fixed;
+            top: 0;
+            left: 0;
             pointer-events: none;
             z-index: 1000;
-            transform: translate(-50%, -50%);
+            will-change: transform;
             filter: drop-shadow(0 14px 18px rgba(180, 90, 150, 0.35));
+            transform: translate3d(-9999px, -9999px, 0);
         }
 
         /* Canvas de partículas */
@@ -102,8 +109,9 @@
             position: fixed;
             top: 0;
             left: 0;
-            width: 100%;
-            height: 100%;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
             pointer-events: none;
             z-index: 900;
         }
@@ -135,11 +143,12 @@
             background: rgba(255, 255, 255, 0.55);
             border: 2px dashed rgba(255, 160, 200, 0.55);
             cursor: grab;
-            transition: transform 0.15s ease, background 0.15s ease;
+            touch-action: none;
+            transition: transform 0.12s ease, background 0.12s ease, opacity 0.12s ease;
         }
         .tray-slot:hover:not(.empty) {
             background: rgba(255, 255, 255, 0.85);
-            transform: scale(1.04);
+            transform: scale(1.03);
         }
         .tray-slot:active:not(.empty) {
             cursor: grabbing;
@@ -167,11 +176,11 @@
     <!-- Capa de arrastre -->
     <div id="drag-layer" class="hidden"></div>
 
-    <!-- CONTENEDOR PRINCIPAL -->
-    <div id="app" class="relative z-10 w-full max-w-md px-3 py-2 flex flex-col items-center justify-between min-h-screen min-h-[100dvh]">
+    <!-- CONTENEDOR PRINCIPAL AJUSTADO AL VIEWPORT -->
+    <div id="app" class="relative z-10 w-full max-w-md h-dvh max-h-dvh px-3 py-2 flex flex-col items-center justify-between overflow-hidden">
 
         <!-- ==================== PANTALLA: MENÚ PRINCIPAL ==================== -->
-        <div id="screen-menu" class="w-full flex-1 flex flex-col items-center justify-center gap-6 py-6">
+        <div id="screen-menu" class="w-full h-full flex flex-col items-center justify-center gap-5 py-4 overflow-hidden">
             <div class="text-center">
                 <div class="inline-flex items-center gap-2 bg-white/80 px-4 py-1.5 rounded-full shadow-sm border-2 border-pink-200 mb-3">
                     <span class="text-lg">🌸</span>
@@ -197,12 +206,12 @@
             </div>
 
             <!-- Botones de Modo -->
-            <div class="w-full flex flex-col gap-3.5 px-2">
-                <button onclick="startClassic()" class="kawaii-btn w-full py-4 rounded-3xl bg-gradient-to-r from-pink-400 to-rose-400 text-white font-bold text-xl flex items-center justify-center gap-3 border-2 border-white">
+            <div class="w-full flex flex-col gap-3 px-2">
+                <button onclick="startClassic()" class="kawaii-btn w-full py-3.5 rounded-3xl bg-gradient-to-r from-pink-400 to-rose-400 text-white font-bold text-xl flex items-center justify-center gap-3 border-2 border-white">
                     <span class="text-2xl">🎮</span>
                     <span>Modo Clásico</span>
                 </button>
-                <button onclick="showAdventureMap()" class="kawaii-btn w-full py-4 rounded-3xl bg-gradient-to-r from-purple-400 to-indigo-400 text-white font-bold text-xl flex items-center justify-center gap-3 border-2 border-white">
+                <button onclick="showAdventureMap()" class="kawaii-btn w-full py-3.5 rounded-3xl bg-gradient-to-r from-purple-400 to-indigo-400 text-white font-bold text-xl flex items-center justify-center gap-3 border-2 border-white">
                     <span class="text-2xl">🗺️</span>
                     <span>Modo Aventura</span>
                 </button>
@@ -216,77 +225,77 @@
         </div>
 
         <!-- ==================== PANTALLA: MAPA AVENTURA ==================== -->
-        <div id="screen-adventure" class="hidden w-full flex-1 flex flex-col items-center py-4 gap-4">
-            <div class="w-full flex items-center justify-between">
+        <div id="screen-adventure" class="hidden w-full h-full flex flex-col items-center py-3 gap-3 overflow-hidden">
+            <div class="w-full flex items-center justify-between shrink-0">
                 <button onclick="showScreen('menu')" class="kawaii-btn bg-white/90 text-pink-500 font-bold px-3.5 py-2 rounded-2xl border-2 border-pink-100 flex items-center gap-1.5 text-sm">
                     <span>⬅️</span> Volver
                 </button>
-                <h2 class="text-2xl font-bold text-purple-600">Mapa Aventura ✨</h2>
+                <h2 class="text-xl sm:text-2xl font-bold text-purple-600">Mapa Aventura ✨</h2>
                 <div class="w-16"></div>
             </div>
 
-            <div class="bg-white/75 px-4 py-2 rounded-2xl border-2 border-white text-xs sm:text-sm text-purple-700 text-center shadow-sm">
+            <div class="bg-white/75 px-4 py-1.5 rounded-2xl border-2 border-white text-xs sm:text-sm text-purple-700 text-center shadow-sm shrink-0">
                 ¡Supera los objetivos de cada nivel para desbloquear el siguiente!
             </div>
 
-            <div id="adventure-levels-grid" class="w-full grid grid-cols-2 gap-3 pb-4 overflow-y-auto">
+            <div id="adventure-levels-grid" class="w-full flex-1 min-h-0 grid grid-cols-2 gap-2.5 pb-1 overflow-y-auto content-start">
                 <!-- Generado dinámicamente -->
             </div>
         </div>
 
         <!-- ==================== PANTALLA: JUEGO ==================== -->
-        <div id="screen-game" class="hidden w-full flex-1 flex flex-col justify-between gap-2 py-1">
+        <div id="screen-game" class="hidden w-full h-full flex flex-col justify-between gap-1.5 py-0.5 overflow-hidden">
 
             <!-- HUD Superior -->
-            <div class="w-full flex flex-col gap-2">
+            <div id="game-hud" class="w-full flex flex-col gap-1.5 shrink-0">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5">
-                        <button onclick="goHomeFromGame()" title="Menú" class="kawaii-btn bg-white/90 w-10 h-10 rounded-2xl border-2 border-pink-100 flex items-center justify-center text-lg">
+                        <button onclick="goHomeFromGame()" title="Menú" class="kawaii-btn bg-white/90 w-9 h-9 sm:w-10 sm:h-10 rounded-2xl border-2 border-pink-100 flex items-center justify-center text-base sm:text-lg">
                             🏠
                         </button>
-                        <button onclick="restartCurrentGame()" title="Reiniciar" class="kawaii-btn bg-white/90 w-10 h-10 rounded-2xl border-2 border-pink-100 flex items-center justify-center text-lg">
+                        <button onclick="restartCurrentGame()" title="Reiniciar" class="kawaii-btn bg-white/90 w-9 h-9 sm:w-10 sm:h-10 rounded-2xl border-2 border-pink-100 flex items-center justify-center text-base sm:text-lg">
                             🔄
                         </button>
                     </div>
 
                     <!-- Marcador -->
-                    <div class="flex-1 bg-white/85 backdrop-blur rounded-2xl px-3 py-1.5 border-2 border-white shadow-sm flex items-center justify-around">
+                    <div class="flex-1 bg-white/85 backdrop-blur rounded-2xl px-3 py-1 border-2 border-white shadow-sm flex items-center justify-around">
                         <div class="text-center">
                             <div class="text-[10px] font-bold uppercase tracking-wider text-pink-400">Puntos</div>
-                            <div id="hud-score" class="text-xl font-bold text-pink-600 leading-tight">0</div>
+                            <div id="hud-score" class="text-lg sm:text-xl font-bold text-pink-600 leading-tight">0</div>
                         </div>
-                        <div class="h-7 w-0.5 bg-pink-100"></div>
+                        <div class="h-6 w-0.5 bg-pink-100"></div>
                         <div class="text-center">
                             <div class="text-[10px] font-bold uppercase tracking-wider text-purple-400">Récord</div>
-                            <div id="hud-highscore" class="text-lg font-bold text-purple-600 leading-tight">0</div>
+                            <div id="hud-highscore" class="text-base sm:text-lg font-bold text-purple-600 leading-tight">0</div>
                         </div>
                         <div id="hud-combo-box" class="hidden text-center pl-2 border-l-2 border-amber-100">
                             <div class="text-[10px] font-bold uppercase text-amber-500">Combo</div>
-                            <div id="hud-combo" class="text-lg font-bold text-amber-500 leading-tight">x1</div>
+                            <div id="hud-combo" class="text-base sm:text-lg font-bold text-amber-500 leading-tight">x1</div>
                         </div>
                     </div>
 
-                    <button onclick="toggleSound()" title="Sonido" class="sound-toggle-btn kawaii-btn bg-white/90 w-10 h-10 rounded-2xl border-2 border-pink-100 flex items-center justify-center text-lg">
+                    <button onclick="toggleSound()" title="Sonido" class="sound-toggle-btn kawaii-btn bg-white/90 w-9 h-9 sm:w-10 sm:h-10 rounded-2xl border-2 border-pink-100 flex items-center justify-center text-base sm:text-lg">
                         <span class="sound-icon">🔊</span>
                     </button>
                 </div>
 
                 <!-- Barra de objetivo (Solo Modo Aventura) -->
-                <div id="hud-adventure" class="hidden bg-white/85 backdrop-blur rounded-2xl px-3 py-2 border-2 border-white shadow-sm flex flex-col gap-1.5">
+                <div id="hud-adventure" class="hidden bg-white/85 backdrop-blur rounded-2xl px-3 py-1.5 border-2 border-white shadow-sm flex flex-col gap-1">
                     <div class="flex items-center justify-between text-xs font-bold">
-                        <span id="adv-level-title" class="text-purple-600">Nivel 1</span>
-                        <span id="adv-goal-text" class="text-pink-500 flex items-center gap-1">💎 0 / 5</span>
-                        <span id="adv-moves-text" class="bg-sky-100 text-sky-600 px-2 py-0.5 rounded-full">Mov: 15</span>
+                        <span id="adv-level-title" class="text-purple-600 truncate">Nivel 1</span>
+                        <span id="adv-goal-text" class="text-pink-500 flex items-center gap-1 shrink-0 mx-1">💎 0 / 5</span>
+                        <span id="adv-moves-text" class="bg-sky-100 text-sky-600 px-2 py-0.5 rounded-full shrink-0">Mov: 15</span>
                     </div>
-                    <div class="w-full h-2.5 bg-purple-100 rounded-full overflow-hidden">
+                    <div class="w-full h-2 bg-purple-100 rounded-full overflow-hidden">
                         <div id="adv-progress-bar" class="h-full bg-gradient-to-r from-pink-400 via-purple-400 to-sky-400 rounded-full transition-all duration-300" style="width: 0%"></div>
                     </div>
                 </div>
             </div>
 
-            <!-- Tablero 8x8 -->
-            <div class="w-full flex items-center justify-center my-auto">
-                <div id="board-wrapper" class="board-frame p-2.5 w-full max-w-[380px] aspect-square relative">
+            <!-- Tablero 8x8 ajustable dinámicamente al espacio visible -->
+            <div id="board-stage" class="w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden">
+                <div id="board-wrapper" class="board-frame p-2 relative shrink-0" style="width: 340px; height: 340px;">
                     <div id="board-grid" class="w-full h-full grid grid-cols-8 grid-rows-8 gap-1">
                         <!-- 64 celdas generadas por JS -->
                     </div>
@@ -294,8 +303,8 @@
             </div>
 
             <!-- Bandeja inferior de 3 piezas -->
-            <div class="w-full board-frame p-2.5 mt-1">
-                <div id="pieces-tray" class="grid grid-cols-3 gap-2 h-24 sm:h-28">
+            <div id="tray-container" class="w-full board-frame p-2 shrink-0">
+                <div id="pieces-tray" class="grid grid-cols-3 gap-2 h-20 sm:h-24">
                     <div class="tray-slot" data-slot="0"></div>
                     <div class="tray-slot" data-slot="1"></div>
                     <div class="tray-slot" data-slot="2"></div>
@@ -348,9 +357,7 @@
         { id: 'sky',     main: '#6ec6ff', light: '#c4e7ff', dark: '#2196f3', cheek: '#ff92b2', name: 'Azul Cielo' }
     ];
 
-    // Formas del Tetris (predominantes) + pequeñas de apoyo para fluidez
     const PIECE_SHAPES = [
-        // Tetrominós clásicos (Tetris)
         { name: 'I4', matrix: [[1,1,1,1]], weight: 4 },
         { name: 'I4V', matrix: [[1],[1],[1],[1]], weight: 4 },
         { name: 'O4', matrix: [[1,1],[1,1]], weight: 5 },
@@ -366,7 +373,6 @@
         { name: 'L2', matrix: [[1,1,1],[1,0,0]], weight: 3 },
         { name: 'J',  matrix: [[0,1],[0,1],[1,1]], weight: 4 },
         { name: 'J2', matrix: [[1,0,0],[1,1,1]], weight: 3 },
-        // Piezas de apoyo
         { name: '1x1', matrix: [[1]], weight: 3 },
         { name: '1x2', matrix: [[1,1]], weight: 3 },
         { name: '2x1', matrix: [[1],[1]], weight: 3 },
@@ -385,7 +391,6 @@
         "¡Leyenda Pastel!"
     ];
 
-    // 8 Niveles del Modo Aventura
     const ADVENTURE_LEVELS = [
         { id: 1, title: "Pradera Dulce",    type: 'gems',  target: 5,   moves: 18, icon: '🌸', prefill: [[1,2],[1,5],[4,3],[6,1],[6,6]] },
         { id: 2, title: "Nube de Algodón",  type: 'score', target: 350, moves: 15, icon: '☁️', prefill: [] },
@@ -470,9 +475,14 @@
     }
 
     /*************************************************************************
-     * 3. RENDERIZADO DE BLOQUES KAWAII (SVG)
+     * 3. RENDERIZADO DE BLOQUES KAWAII (SVG CON CACHÉ)
      *************************************************************************/
+    const svgCache = new Map();
+
     function createKawaiiBlockSVG(colorObj, expression = 'happy', isGem = false) {
+        const key = `${colorObj.id}_${expression}_${isGem ? 1 : 0}`;
+        if (svgCache.has(key)) return svgCache.get(key);
+
         let eyes = '';
         let mouth = '';
 
@@ -489,7 +499,6 @@
             `;
             mouth = `<path d="M 42 56 Q 50 69 58 56 Z" fill="#ff5b8c" stroke="#4a2b3d" stroke-width="3" stroke-linejoin="round"/>`;
         } else {
-            // Expresión feliz clásica kawaii
             eyes = `
                 <circle cx="31" cy="44" r="6.5" fill="#4a2b3d"/>
                 <circle cx="29" cy="41.5" r="2.5" fill="#ffffff"/>
@@ -504,37 +513,67 @@
             <polygon points="50,12 55,22 50,28 45,22" fill="#ffffff" opacity="0.8"/>
         ` : '';
 
-        return `
+        const html = `
         <svg viewBox="0 0 100 100" class="w-full h-full block">
-            <!-- Base oscura 3D -->
             <rect x="4" y="6" width="92" height="90" rx="24" fill="${colorObj.dark}"/>
-            <!-- Cuerpo principal tipo gominola -->
             <rect x="4" y="3" width="92" height="86" rx="24" fill="${colorObj.main}"/>
-            <!-- Brillo superior gelatina -->
             <path d="M 22 14 Q 50 8 78 14 Q 82 22 72 26 Q 50 20 28 26 Q 18 22 22 14 Z" fill="${colorObj.light}" opacity="0.85"/>
             <ellipse cx="22" cy="24" rx="6" ry="4" fill="#ffffff" opacity="0.7" transform="rotate(-25 22 24)"/>
-            <!-- Mejillas sonrojadas -->
             <ellipse cx="21" cy="54" rx="7" ry="4.5" fill="${colorObj.cheek}" opacity="0.55"/>
             <ellipse cx="79" cy="54" rx="7" ry="4.5" fill="${colorObj.cheek}" opacity="0.55"/>
-            <!-- Carita -->
             ${eyes}
             ${mouth}
             ${gemBadge}
         </svg>`;
+
+        svgCache.set(key, html);
+        return html;
     }
 
     /*************************************************************************
-     * 4. SISTEMA DE PARTÍCULAS Y TEXTOS FLOTANTES
+     * 4. AJUSTE DINÁMICO AL ALTO Y ANCHO VISIBLE SIN SCROLL
+     *************************************************************************/
+    const boardStageEl = document.getElementById('board-stage');
+    const boardWrapperEl = document.getElementById('board-wrapper');
+    const boardGridEl = document.getElementById('board-grid');
+    const dragLayerEl = document.getElementById('drag-layer');
+
+    function fitBoardToViewport() {
+        const appEl = document.getElementById('app');
+        const hudEl = document.getElementById('game-hud');
+        const trayEl = document.getElementById('tray-container');
+        if (!appEl || !hudEl || !trayEl || !boardWrapperEl) return;
+
+        const appRect = appEl.getBoundingClientRect();
+        const availableWidth = appRect.width - 12; // margen lateral seguro
+        const hudHeight = hudEl.getBoundingClientRect().height || 0;
+        const trayHeight = trayEl.getBoundingClientRect().height || 0;
+        const verticalGaps = 28; // padding + gaps internos
+
+        const availableHeight = appRect.height - hudHeight - trayHeight - verticalGaps;
+        const side = Math.max(180, Math.min(availableWidth, availableHeight, 420));
+
+        boardWrapperEl.style.width = `${Math.floor(side)}px`;
+        boardWrapperEl.style.height = `${Math.floor(side)}px`;
+    }
+
+    function resizeFxCanvas() {
+        fxCanvas.width = window.innerWidth;
+        fxCanvas.height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        fitBoardToViewport();
+    }
+
+    window.addEventListener('resize', resizeFxCanvas);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', fitBoardToViewport);
+    }
+
+    /*************************************************************************
+     * 5. SISTEMA DE PARTÍCULAS Y TEXTOS FLOTANTES
      *************************************************************************/
     const fxCanvas = document.getElementById('fx-canvas');
     const fxCtx = fxCanvas.getContext('2d');
     let particles = [];
-
-    function resizeFxCanvas() {
-        fxCanvas.width = window.innerWidth;
-        fxCanvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resizeFxCanvas);
     resizeFxCanvas();
 
     function spawnBurst(x, y, color, count = 10) {
@@ -631,11 +670,11 @@
     }
 
     /*************************************************************************
-     * 5. ESTADO DEL JUEGO
+     * 6. ESTADO DEL JUEGO
      *************************************************************************/
-    let gameMode = 'classic'; // 'classic' | 'adventure'
+    let gameMode = 'classic';
     let currentLevel = null;
-    let board = []; // 8x8: null o { color, gem, expression }
+    let board = [];
     let trayPieces = [null, null, null];
     let score = 0;
     let highScore = parseInt(localStorage.getItem('kawaii_bb_highscore') || '0', 10);
@@ -645,16 +684,14 @@
     let gemsCollected = 0;
     let isGameOver = false;
 
-    // Estado de drag & drop
-    let dragging = null; // { slot, piece, offsetX, offsetY, cellSize }
-    let lastPreview = null; // { r, c, rowsToClear, colsToClear }
-
-    const boardGridEl = document.getElementById('board-grid');
-    const dragLayerEl = document.getElementById('drag-layer');
-    const boardWrapperEl = document.getElementById('board-wrapper');
+    // Estado de drag & drop optimizado
+    let dragging = null;
+    let lastPreview = null;
+    let pendingPointer = null;
+    let rafDragId = null;
 
     /*************************************************************************
-     * 6. NAVEGACIÓN Y PANTALLAS
+     * 7. NAVEGACIÓN Y PANTALLAS
      *************************************************************************/
     function showScreen(name) {
         ['menu', 'adventure', 'game'].forEach(s => {
@@ -662,6 +699,9 @@
         });
         document.getElementById('menu-highscore').textContent = highScore;
         sfxClick();
+        if (name === 'game') {
+            requestAnimationFrame(fitBoardToViewport);
+        }
     }
 
     function showAdventureMap() {
@@ -676,16 +716,16 @@
             const unlocked = lvl.id <= unlockedLevel;
             const card = document.createElement('button');
             card.disabled = !unlocked;
-            card.className = `kawaii-btn rounded-3xl p-4 border-2 border-white flex flex-col items-center gap-1.5 text-center ${
+            card.className = `kawaii-btn rounded-3xl p-3 border-2 border-white flex flex-col items-center gap-1 text-center ${
                 unlocked
                     ? 'bg-white/90 text-purple-700 cursor-pointer'
                     : 'bg-purple-100/60 text-purple-300 opacity-75 cursor-not-allowed'
             }`;
             card.innerHTML = `
-                <div class="text-3xl">${unlocked ? lvl.icon : '🔒'}</div>
-                <div class="text-xs font-bold uppercase tracking-wide ${unlocked ? 'text-pink-400' : 'text-purple-300'}">Nivel ${lvl.id}</div>
-                <div class="text-sm font-bold leading-tight">${lvl.title}</div>
-                <div class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${unlocked ? 'bg-pink-100 text-pink-600' : 'bg-purple-100 text-purple-300'}">
+                <div class="text-2xl sm:text-3xl">${unlocked ? lvl.icon : '🔒'}</div>
+                <div class="text-[11px] font-bold uppercase tracking-wide ${unlocked ? 'text-pink-400' : 'text-purple-300'}">Nivel ${lvl.id}</div>
+                <div class="text-xs sm:text-sm font-bold leading-tight">${lvl.title}</div>
+                <div class="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full ${unlocked ? 'bg-pink-100 text-pink-600' : 'bg-purple-100 text-purple-300'}">
                     ${lvl.type === 'gems' ? `💎 ${lvl.target} gemas` : `⭐ ${lvl.target} pts`} · ${lvl.moves} mov
                 </div>
             `;
@@ -704,16 +744,16 @@
     function startClassic() {
         gameMode = 'classic';
         currentLevel = null;
-        resetGameState();
         document.getElementById('hud-adventure').classList.add('hidden');
+        resetGameState();
         showScreen('game');
     }
 
     function startAdventureLevel(levelId) {
         gameMode = 'adventure';
         currentLevel = ADVENTURE_LEVELS.find(l => l.id === levelId) || ADVENTURE_LEVELS[0];
-        resetGameState();
         document.getElementById('hud-adventure').classList.remove('hidden');
+        resetGameState();
         updateAdventureHUD();
         showScreen('game');
     }
@@ -742,10 +782,11 @@
         renderBoard();
         generateNewTray();
         updateHUD();
+        fitBoardToViewport();
     }
 
     /*************************************************************************
-     * 7. GENERACIÓN Y RENDERIZADO DEL TABLERO Y PIEZAS
+     * 8. GENERACIÓN Y RENDERIZADO DEL TABLERO Y PIEZAS
      *************************************************************************/
     function getRandomShape() {
         const total = PIECE_SHAPES.reduce((acc, s) => acc + s.weight, 0);
@@ -767,19 +808,28 @@
     }
 
     function renderBoard() {
-        boardGridEl.innerHTML = '';
+        if (boardGridEl.children.length !== GRID_SIZE * GRID_SIZE) {
+            boardGridEl.innerHTML = '';
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const cellEl = document.createElement('div');
+                    cellEl.className = 'cell-bg relative flex items-center justify-center overflow-hidden';
+                    cellEl.dataset.r = r;
+                    cellEl.dataset.c = c;
+                    boardGridEl.appendChild(cellEl);
+                }
+            }
+        }
+
         for (let r = 0; r < GRID_SIZE; r++) {
             for (let c = 0; c < GRID_SIZE; c++) {
-                const cellEl = document.createElement('div');
-                cellEl.className = 'cell-bg relative flex items-center justify-center overflow-hidden';
-                cellEl.dataset.r = r;
-                cellEl.dataset.c = c;
-
+                const cellEl = boardGridEl.children[r * GRID_SIZE + c];
+                cellEl.classList.remove('cell-highlight-clear', 'block-pop');
+                cellEl.style.opacity = '1';
                 const data = board[r][c];
-                if (data) {
-                    cellEl.innerHTML = createKawaiiBlockSVG(data.color, data.expression || 'happy', data.gem);
-                }
-                boardGridEl.appendChild(cellEl);
+                cellEl.innerHTML = data
+                    ? createKawaiiBlockSVG(data.color, data.expression || 'happy', data.gem)
+                    : '';
             }
         }
     }
@@ -788,6 +838,7 @@
         const slots = document.querySelectorAll('.tray-slot');
         slots.forEach((slotEl, idx) => {
             slotEl.innerHTML = '';
+            slotEl.style.opacity = '1';
             const piece = trayPieces[idx];
             if (!piece) {
                 slotEl.classList.add('empty');
@@ -801,8 +852,9 @@
             grid.style.display = 'grid';
             grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
             grid.style.gap = '2px';
-            const sizePx = Math.min(20, Math.floor(68 / Math.max(rows, cols)));
+            const sizePx = Math.min(18, Math.floor(56 / Math.max(rows, cols)));
             grid.style.width = `${cols * (sizePx + 2)}px`;
+            const blockSvg = createKawaiiBlockSVG(piece.color, 'happy', false);
 
             for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
@@ -810,7 +862,7 @@
                     box.style.width = `${sizePx}px`;
                     box.style.height = `${sizePx}px`;
                     if (piece.matrix[r][c]) {
-                        box.innerHTML = createKawaiiBlockSVG(piece.color, 'happy', false);
+                        box.innerHTML = blockSvg;
                     }
                     grid.appendChild(box);
                 }
@@ -843,7 +895,7 @@
         document.getElementById('adv-level-title').textContent = `Nivel ${currentLevel.id}: ${currentLevel.title}`;
         document.getElementById('adv-moves-text').textContent = `Mov: ${movesLeft}`;
 
-        let current = currentLevel.type === 'gems' ? gemsCollected : score;
+        const current = currentLevel.type === 'gems' ? gemsCollected : score;
         const pct = Math.min(100, Math.round((current / currentLevel.target) * 100));
         document.getElementById('adv-goal-text').textContent =
             currentLevel.type === 'gems'
@@ -853,7 +905,7 @@
     }
 
     /*************************************************************************
-     * 8. LÓGICA DE COLOCACIÓN, PREVISUALIZACIÓN Y ELIMINACIÓN
+     * 9. LÓGICA DE COLOCACIÓN, PREVISUALIZACIÓN Y ELIMINACIÓN
      *************************************************************************/
     function canPlacePiece(matrix, startR, startC) {
         for (let r = 0; r < matrix.length; r++) {
@@ -906,24 +958,29 @@
     }
 
     function showGhostPreview(piece, startR, startC) {
-        clearPreviewHighlights();
-        if (!canPlacePiece(piece.matrix, startR, startC)) return;
+        if (!canPlacePiece(piece.matrix, startR, startC)) {
+            if (lastPreview) clearPreviewHighlights();
+            return;
+        }
+        if (lastPreview && lastPreview.r === startR && lastPreview.c === startC) {
+            return;
+        }
 
+        clearPreviewHighlights();
         const { rows, cols } = getLinesToClearWithPreview(piece.matrix, startR, startC);
         lastPreview = { r: startR, c: startC, rows, cols };
 
-        // Dibujar ghost de la pieza
+        const ghostSvg = createKawaiiBlockSVG(piece.color, 'happy', false);
         for (let r = 0; r < piece.matrix.length; r++) {
             for (let c = 0; c < piece.matrix[0].length; c++) {
                 if (!piece.matrix[r][c]) continue;
                 const idx = (startR + r) * GRID_SIZE + (startC + c);
                 const el = boardGridEl.children[idx];
-                el.innerHTML = createKawaiiBlockSVG(piece.color, 'happy', false);
+                el.innerHTML = ghostSvg;
                 el.style.opacity = '0.45';
             }
         }
 
-        // Resaltar líneas que se completarán
         rows.forEach(r => {
             for (let c = 0; c < GRID_SIZE; c++) {
                 boardGridEl.children[r * GRID_SIZE + c].classList.add('cell-highlight-clear');
@@ -954,7 +1011,6 @@
             }
         }
 
-        // Puntos base por colocar pieza
         score += blocksPlaced * 5;
         trayPieces[slotIdx] = null;
         if (gameMode === 'adventure') movesLeft--;
@@ -962,7 +1018,6 @@
         sfxPlace();
         renderBoard();
 
-        // Animar pop en las celdas recién colocadas
         for (let r = 0; r < piece.matrix.length; r++) {
             for (let c = 0; c < piece.matrix[0].length; c++) {
                 if (piece.matrix[r][c]) {
@@ -972,7 +1027,6 @@
             }
         }
 
-        // Verificar líneas completadas
         const fullRows = [];
         const fullCols = [];
         for (let r = 0; r < GRID_SIZE; r++) {
@@ -994,7 +1048,6 @@
             const gained = Math.round(lineBonus * comboMultiplier);
             score += gained;
 
-            // Recolectar partículas y gemas antes de borrar
             const boardRect = boardGridEl.getBoundingClientRect();
             const cellW = boardRect.width / GRID_SIZE;
             const cellH = boardRect.height / GRID_SIZE;
@@ -1015,7 +1068,6 @@
                 board[r][c] = null;
             });
 
-            // Temblor suave si hay combo o varias líneas
             if (totalLines >= 2 || comboStreak >= 2) {
                 boardWrapperEl.classList.remove('shake');
                 void boardWrapperEl.offsetWidth;
@@ -1034,7 +1086,6 @@
             comboStreak = 0;
         }
 
-        // Renovar bandeja si se usaron las 3 piezas
         if (trayPieces.every(p => p === null)) {
             generateNewTray();
         } else {
@@ -1113,7 +1164,7 @@
     }
 
     /*************************************************************************
-     * 9. DRAG & DROP (RATÓN Y TÁCTIL)
+     * 10. DRAG & DROP FLUIDO (POINTER EVENTS + GPU + RAF)
      *************************************************************************/
     function startDrag(slotIdx, clientX, clientY, isTouch) {
         if (isGameOver) return;
@@ -1123,64 +1174,95 @@
         initAudio();
         const boardRect = boardGridEl.getBoundingClientRect();
         const cellSize = boardRect.width / GRID_SIZE;
-        const offsetY = isTouch ? -cellSize * 2.1 : 0;
+        const offsetY = isTouch ? -cellSize * 2.15 : 0;
 
-        dragging = { slot: slotIdx, piece, cellSize, offsetY };
-
-        // Renderizar pieza arrastrada a tamaño real del tablero
         const rows = piece.matrix.length;
         const cols = piece.matrix[0].length;
+        const gap = 2;
+        const layerWidth = cols * cellSize + (cols - 1) * gap;
+        const layerHeight = rows * cellSize + (rows - 1) * gap;
+
+        dragging = {
+            slot: slotIdx,
+            piece,
+            rows,
+            cols,
+            cellSize,
+            gap,
+            offsetY,
+            layerWidth,
+            layerHeight,
+            boardRect
+        };
+
         dragLayerEl.innerHTML = '';
         dragLayerEl.style.display = 'grid';
         dragLayerEl.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
-        dragLayerEl.style.gap = '2px';
+        dragLayerEl.style.gap = `${gap}px`;
+        dragLayerEl.style.width = `${layerWidth}px`;
+        dragLayerEl.style.height = `${layerHeight}px`;
 
+        const excitedSvg = createKawaiiBlockSVG(piece.color, 'excited', false);
         for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
                 const box = document.createElement('div');
                 box.style.width = `${cellSize}px`;
                 box.style.height = `${cellSize}px`;
                 if (piece.matrix[r][c]) {
-                    box.innerHTML = createKawaiiBlockSVG(piece.color, 'excited', false);
+                    box.innerHTML = excitedSvg;
                 }
                 dragLayerEl.appendChild(box);
             }
         }
         dragLayerEl.classList.remove('hidden');
 
-        // Ocultar ligeramente en la bandeja
         const slotEl = document.querySelector(`.tray-slot[data-slot="${slotIdx}"]`);
         if (slotEl) slotEl.style.opacity = '0.25';
 
-        moveDrag(clientX, clientY);
+        scheduleDragUpdate(clientX, clientY);
     }
 
-    function moveDrag(clientX, clientY) {
-        if (!dragging) return;
-        const drawX = clientX;
-        const drawY = clientY + dragging.offsetY;
-        dragLayerEl.style.left = `${drawX}px`;
-        dragLayerEl.style.top = `${drawY}px`;
+    function scheduleDragUpdate(clientX, clientY) {
+        pendingPointer = { clientX, clientY };
+        if (rafDragId !== null) return;
 
-        const boardRect = boardGridEl.getBoundingClientRect();
-        const cellW = boardRect.width / GRID_SIZE;
-        const cellH = boardRect.height / GRID_SIZE;
-        const rows = dragging.piece.matrix.length;
-        const cols = dragging.piece.matrix[0].length;
+        rafDragId = requestAnimationFrame(() => {
+            rafDragId = null;
+            if (!dragging || !pendingPointer) return;
 
-        const targetC = Math.round((drawX - boardRect.left) / cellW - cols / 2);
-        const targetR = Math.round((drawY - boardRect.top) / cellH - rows / 2);
+            const { clientX: cx, clientY: cy } = pendingPointer;
+            const drawX = cx;
+            const drawY = cy + dragging.offsetY;
 
-        showGhostPreview(dragging.piece, targetR, targetC);
+            const tx = Math.round(drawX - dragging.layerWidth / 2);
+            const ty = Math.round(drawY - dragging.layerHeight / 2);
+            dragLayerEl.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+
+            const { boardRect, rows, cols } = dragging;
+            const cellW = boardRect.width / GRID_SIZE;
+            const cellH = boardRect.height / GRID_SIZE;
+
+            const targetC = Math.round((drawX - boardRect.left) / cellW - cols / 2);
+            const targetR = Math.round((drawY - boardRect.top) / cellH - rows / 2);
+
+            showGhostPreview(dragging.piece, targetR, targetC);
+        });
     }
 
     function endDrag() {
+        if (rafDragId !== null) {
+            cancelAnimationFrame(rafDragId);
+            rafDragId = null;
+        }
+        pendingPointer = null;
+
         if (!dragging) return;
         const slotIdx = dragging.slot;
         const slotEl = document.querySelector(`.tray-slot[data-slot="${slotIdx}"]`);
         if (slotEl) slotEl.style.opacity = '1';
 
         dragLayerEl.classList.add('hidden');
+        dragLayerEl.style.transform = 'translate3d(-9999px, -9999px, 0)';
         dragLayerEl.innerHTML = '';
 
         const preview = lastPreview;
@@ -1192,35 +1274,28 @@
         }
     }
 
-    // Eventos en la bandeja
     document.querySelectorAll('.tray-slot').forEach(slotEl => {
         const idx = parseInt(slotEl.dataset.slot, 10);
-        slotEl.addEventListener('mousedown', e => {
+        slotEl.addEventListener('pointerdown', e => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
             e.preventDefault();
-            startDrag(idx, e.clientX, e.clientY, false);
+            slotEl.setPointerCapture?.(e.pointerId);
+            startDrag(idx, e.clientX, e.clientY, e.pointerType === 'touch');
         });
-        slotEl.addEventListener('touchstart', e => {
-            e.preventDefault();
-            const t = e.touches[0];
-            startDrag(idx, t.clientX, t.clientY, true);
-        }, { passive: false });
     });
 
-    window.addEventListener('mousemove', e => {
-        if (dragging) moveDrag(e.clientX, e.clientY);
-    });
-    window.addEventListener('touchmove', e => {
+    window.addEventListener('pointermove', e => {
         if (dragging) {
             e.preventDefault();
-            const t = e.touches[0];
-            moveDrag(t.clientX, t.clientY);
+            scheduleDragUpdate(e.clientX, e.clientY);
         }
     }, { passive: false });
-    window.addEventListener('mouseup', endDrag);
-    window.addEventListener('touchend', endDrag);
+
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
 
     /*************************************************************************
-     * 10. MODALES Y ANIMACIONES AMBIENTALES
+     * 11. MODALES Y ANIMACIONES AMBIENTALES
      *************************************************************************/
     function showModal({ emoji, title, message, primaryLabel, onPrimary }) {
         document.getElementById('modal-emoji').textContent = emoji;
@@ -1238,7 +1313,6 @@
         document.getElementById('modal-overlay').classList.add('hidden');
     }
 
-    // Parpadeo aleatorio tierno de los bloques en el tablero
     setInterval(() => {
         if (document.getElementById('screen-game').classList.contains('hidden')) return;
         const filled = [];
@@ -1259,7 +1333,6 @@
         }, 260);
     }, 1800);
 
-    // Inicialización de decoraciones del menú
     function initDecorations() {
         const bg = document.getElementById('bg-decorations');
         const icons = ['☁️', '✨', '🌸', '⭐', '💖'];
@@ -1274,7 +1347,6 @@
             bg.appendChild(d);
         }
 
-        // Vista previa de bloques kawaii en el menú
         const preview = document.getElementById('menu-preview-blocks');
         KAWAII_COLORS.slice(0, 5).forEach((col, i) => {
             const box = document.createElement('div');
@@ -1284,6 +1356,7 @@
         });
 
         document.getElementById('menu-highscore').textContent = highScore;
+        fitBoardToViewport();
     }
 
     initDecorations();
