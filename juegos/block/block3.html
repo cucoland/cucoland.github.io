@@ -43,29 +43,21 @@
 
         /* Tablero estilo gominola/crema */
         .board-frame {
-            background: rgba(255, 255, 255, 0.78);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            background: rgba(255, 255, 255, 0.88);
             border: 4px solid #fff;
-            box-shadow: 0 12px 32px rgba(255, 130, 180, 0.28), inset 0 2px 6px rgba(255, 255, 255, 0.9);
+            box-shadow: 0 10px 24px rgba(255, 130, 180, 0.24), inset 0 2px 6px rgba(255, 255, 255, 0.9);
             border-radius: 26px;
         }
 
         .cell-bg {
-            background: rgba(240, 232, 248, 0.65);
+            background: rgba(240, 232, 248, 0.72);
             border-radius: 10px;
-            box-shadow: inset 0 2px 4px rgba(180, 150, 200, 0.22);
-            transition: background 0.1s ease, box-shadow 0.1s ease, opacity 0.1s ease;
+            box-shadow: inset 0 2px 4px rgba(180, 150, 200, 0.2);
         }
 
         .cell-highlight-clear {
-            background: rgba(255, 230, 120, 0.85) !important;
-            box-shadow: 0 0 14px rgba(255, 190, 60, 0.9), inset 0 0 8px #fff !important;
-            animation: pulseGlow 0.5s ease-in-out infinite alternate;
-        }
-        @keyframes pulseGlow {
-            from { filter: brightness(1); }
-            to { filter: brightness(1.15); }
+            background: rgba(255, 230, 120, 0.9) !important;
+            box-shadow: 0 0 12px rgba(255, 190, 60, 0.85), inset 0 0 6px #fff !important;
         }
 
         /* Botones Kawaii 3D */
@@ -92,6 +84,18 @@
             40%, 60% { transform: translate3d(4px, -1px, 0); }
         }
 
+        /* Capa de previsualización fantasma dentro del tablero (sin reescribir celdas) */
+        #ghost-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 20;
+            opacity: 0.45;
+            will-change: transform;
+            transform: translate3d(-9999px, -9999px, 0);
+        }
+
         /* Bloque flotante arrastrado (GPU accelerated) */
         #drag-layer {
             position: fixed;
@@ -100,7 +104,6 @@
             pointer-events: none;
             z-index: 1000;
             will-change: transform;
-            filter: drop-shadow(0 14px 18px rgba(180, 90, 150, 0.35));
             transform: translate3d(-9999px, -9999px, 0);
         }
 
@@ -140,15 +143,10 @@
             align-items: center;
             justify-content: center;
             border-radius: 20px;
-            background: rgba(255, 255, 255, 0.55);
+            background: rgba(255, 255, 255, 0.65);
             border: 2px dashed rgba(255, 160, 200, 0.55);
             cursor: grab;
             touch-action: none;
-            transition: transform 0.12s ease, background 0.12s ease, opacity 0.12s ease;
-        }
-        .tray-slot:hover:not(.empty) {
-            background: rgba(255, 255, 255, 0.85);
-            transform: scale(1.03);
         }
         .tray-slot:active:not(.empty) {
             cursor: grabbing;
@@ -182,13 +180,13 @@
         <!-- ==================== PANTALLA: MENÚ PRINCIPAL ==================== -->
         <div id="screen-menu" class="w-full h-full flex flex-col items-center justify-center gap-5 py-4 overflow-hidden">
             <div class="text-center">
-                <div class="inline-flex items-center gap-2 bg-white/80 px-4 py-1.5 rounded-full shadow-sm border-2 border-pink-200 mb-3">
+                <div class="inline-flex items-center gap-2 bg-white/85 px-4 py-1.5 rounded-full shadow-sm border-2 border-pink-200 mb-3">
                     <span class="text-lg">🌸</span>
                     <span class="text-xs font-bold tracking-wider text-pink-500 uppercase">Puzle 8×8</span>
                     <span class="text-lg">✨</span>
                 </div>
                 <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-pink-500 via-purple-500 to-sky-500 drop-shadow-sm">
-                    Kawaii Block
+                    Kawaii Block 3
                 </h1>
                 <h2 class="text-2xl sm:text-3xl font-bold text-pink-400 -mt-1">Blast!</h2>
             </div>
@@ -199,7 +197,7 @@
             </div>
 
             <!-- Récord actual -->
-            <div class="bg-white/75 backdrop-blur px-5 py-2 rounded-2xl border-2 border-white shadow-sm flex items-center gap-2">
+            <div class="bg-white/85 px-5 py-2 rounded-2xl border-2 border-white shadow-sm flex items-center gap-2">
                 <span class="text-xl">👑</span>
                 <span class="text-sm font-semibold text-purple-600">Mejor Puntuación:</span>
                 <span id="menu-highscore" class="text-lg font-bold text-pink-500">0</span>
@@ -218,7 +216,7 @@
             </div>
 
             <!-- Botón sonido en menú -->
-            <button onclick="toggleSound()" class="sound-toggle-btn bg-white/80 hover:bg-white text-pink-500 font-semibold px-4 py-2 rounded-full shadow-sm border-2 border-pink-100 flex items-center gap-2 text-sm">
+            <button onclick="toggleSound()" class="sound-toggle-btn bg-white/85 hover:bg-white text-pink-500 font-semibold px-4 py-2 rounded-full shadow-sm border-2 border-pink-100 flex items-center gap-2 text-sm">
                 <span class="sound-icon">🔊</span>
                 <span class="sound-label">Sonido Activado</span>
             </button>
@@ -234,7 +232,7 @@
                 <div class="w-16"></div>
             </div>
 
-            <div class="bg-white/75 px-4 py-1.5 rounded-2xl border-2 border-white text-xs sm:text-sm text-purple-700 text-center shadow-sm shrink-0">
+            <div class="bg-white/85 px-4 py-1.5 rounded-2xl border-2 border-white text-xs sm:text-sm text-purple-700 text-center shadow-sm shrink-0">
                 ¡Supera los objetivos de cada nivel para desbloquear el siguiente!
             </div>
 
@@ -259,7 +257,7 @@
                     </div>
 
                     <!-- Marcador -->
-                    <div class="flex-1 bg-white/85 backdrop-blur rounded-2xl px-3 py-1 border-2 border-white shadow-sm flex items-center justify-around">
+                    <div class="flex-1 bg-white/90 rounded-2xl px-3 py-1 border-2 border-white shadow-sm flex items-center justify-around">
                         <div class="text-center">
                             <div class="text-[10px] font-bold uppercase tracking-wider text-pink-400">Puntos</div>
                             <div id="hud-score" class="text-lg sm:text-xl font-bold text-pink-600 leading-tight">0</div>
@@ -281,7 +279,7 @@
                 </div>
 
                 <!-- Barra de objetivo (Solo Modo Aventura) -->
-                <div id="hud-adventure" class="hidden bg-white/85 backdrop-blur rounded-2xl px-3 py-1.5 border-2 border-white shadow-sm flex flex-col gap-1">
+                <div id="hud-adventure" class="hidden bg-white/90 rounded-2xl px-3 py-1.5 border-2 border-white shadow-sm flex flex-col gap-1">
                     <div class="flex items-center justify-between text-xs font-bold">
                         <span id="adv-level-title" class="text-purple-600 truncate">Nivel 1</span>
                         <span id="adv-goal-text" class="text-pink-500 flex items-center gap-1 shrink-0 mx-1">💎 0 / 5</span>
@@ -296,7 +294,8 @@
             <!-- Tablero 8x8 ajustable dinámicamente al espacio visible -->
             <div id="board-stage" class="w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden">
                 <div id="board-wrapper" class="board-frame p-2 relative shrink-0" style="width: 340px; height: 340px;">
-                    <div id="board-grid" class="w-full h-full grid grid-cols-8 grid-rows-8 gap-1">
+                    <div id="ghost-layer" class="hidden"></div>
+                    <div id="board-grid" class="w-full h-full grid grid-cols-8 grid-rows-8 gap-1 relative z-10">
                         <!-- 64 celdas generadas por JS -->
                     </div>
                 </div>
@@ -314,7 +313,7 @@
     </div>
 
     <!-- ==================== MODAL: GAME OVER / VICTORIA ==================== -->
-    <div id="modal-overlay" class="hidden fixed inset-0 z-[1100] bg-purple-900/35 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="modal-overlay" class="hidden fixed inset-0 z-[1100] bg-purple-900/35 flex items-center justify-center p-4">
         <div class="bg-white rounded-[32px] p-6 w-full max-w-xs border-4 border-pink-200 shadow-2xl text-center flex flex-col items-center gap-4 animate-[popIn_0.25s_ease-out]">
             <div id="modal-emoji" class="text-6xl">🎉</div>
             <h3 id="modal-title" class="text-3xl font-bold text-pink-500">¡Genial!</h3>
@@ -533,10 +532,10 @@
     /*************************************************************************
      * 4. AJUSTE DINÁMICO AL ALTO Y ANCHO VISIBLE SIN SCROLL
      *************************************************************************/
-    const boardStageEl = document.getElementById('board-stage');
     const boardWrapperEl = document.getElementById('board-wrapper');
     const boardGridEl = document.getElementById('board-grid');
     const dragLayerEl = document.getElementById('drag-layer');
+    const ghostLayerEl = document.getElementById('ghost-layer');
 
     function fitBoardToViewport() {
         const appEl = document.getElementById('app');
@@ -687,7 +686,8 @@
     // Estado de drag & drop optimizado
     let dragging = null;
     let lastPreview = null;
-    let pendingPointer = null;
+    let highlightedCells = [];
+    let latestClientPos = null;
     let rafDragId = null;
 
     /*************************************************************************
@@ -835,7 +835,6 @@
             for (let c = 0; c < GRID_SIZE; c++) {
                 const cellEl = boardGridEl.children[r * GRID_SIZE + c];
                 cellEl.classList.remove('cell-highlight-clear', 'block-pop');
-                cellEl.style.opacity = '1';
                 const data = board[r][c];
                 cellEl.innerHTML = data
                     ? createKawaiiBlockSVG(data.color, data.expression || 'happy', data.gem)
@@ -956,21 +955,16 @@
     }
 
     function clearPreviewHighlights() {
-        const cells = boardGridEl.children;
-        for (let i = 0; i < cells.length; i++) {
-            const el = cells[i];
-            el.classList.remove('cell-highlight-clear');
-            const r = parseInt(el.dataset.r, 10);
-            const c = parseInt(el.dataset.c, 10);
-            if (!board[r][c]) {
-                el.innerHTML = '';
-                el.style.opacity = '1';
-            }
+        for (let i = 0; i < highlightedCells.length; i++) {
+            highlightedCells[i].classList.remove('cell-highlight-clear');
         }
+        highlightedCells = [];
+        ghostLayerEl.classList.add('hidden');
+        ghostLayerEl.style.transform = 'translate3d(-9999px, -9999px, 0)';
         lastPreview = null;
     }
 
-    function showGhostPreview(piece, startR, startC) {
+    function updateGhostPreview(piece, startR, startC, gridMetrics) {
         if (!canPlacePiece(piece.matrix, startR, startC)) {
             if (lastPreview) clearPreviewHighlights();
             return;
@@ -979,29 +973,33 @@
             return;
         }
 
-        clearPreviewHighlights();
+        for (let i = 0; i < highlightedCells.length; i++) {
+            highlightedCells[i].classList.remove('cell-highlight-clear');
+        }
+        highlightedCells = [];
+
         const { rows, cols } = getLinesToClearWithPreview(piece.matrix, startR, startC);
         lastPreview = { r: startR, c: startC, rows, cols };
 
-        const ghostSvg = createKawaiiBlockSVG(piece.color, 'happy', false);
-        for (let r = 0; r < piece.matrix.length; r++) {
-            for (let c = 0; c < piece.matrix[0].length; c++) {
-                if (!piece.matrix[r][c]) continue;
-                const idx = (startR + r) * GRID_SIZE + (startC + c);
-                const el = boardGridEl.children[idx];
-                el.innerHTML = ghostSvg;
-                el.style.opacity = '0.45';
-            }
-        }
+        const gx = Math.round(gridMetrics.offsetLeft + startC * gridMetrics.stepX);
+        const gy = Math.round(gridMetrics.offsetTop + startR * gridMetrics.stepY);
+        ghostLayerEl.classList.remove('hidden');
+        ghostLayerEl.style.transform = `translate3d(${gx}px, ${gy}px, 0)`;
 
         rows.forEach(r => {
             for (let c = 0; c < GRID_SIZE; c++) {
-                boardGridEl.children[r * GRID_SIZE + c].classList.add('cell-highlight-clear');
+                const cell = boardGridEl.children[r * GRID_SIZE + c];
+                cell.classList.add('cell-highlight-clear');
+                highlightedCells.push(cell);
             }
         });
         cols.forEach(c => {
             for (let r = 0; r < GRID_SIZE; r++) {
-                boardGridEl.children[r * GRID_SIZE + c].classList.add('cell-highlight-clear');
+                const cell = boardGridEl.children[r * GRID_SIZE + c];
+                if (!cell.classList.contains('cell-highlight-clear')) {
+                    cell.classList.add('cell-highlight-clear');
+                    highlightedCells.push(cell);
+                }
             }
         });
     }
@@ -1098,9 +1096,7 @@
             comboStreak = 0;
         }
 
-        // Sustitución automática e inmediata de la pieza recién usada
         refillTraySlot(slotIdx);
-
         updateHUD();
         checkEndConditions();
         return true;
@@ -1173,14 +1169,12 @@
     }
 
     /*************************************************************************
-     * 10. DRAG & DROP FLUIDO CON MOVIMIENTO EXPONENCIAL
+     * 10. DRAG & DROP ULTRA FLUIDO (SIN RE-RENDER EN MOVIMIENTO)
      *************************************************************************/
     function applyExponentialDrag(dx, dy, maxDist) {
         const dist = Math.hypot(dx, dy);
         if (dist < 1) return { x: 0, y: 0 };
 
-        // Curva exponencial suave: movimientos cortos son precisos,
-        // al alejar el dedo la pieza acelera rápidamente hacia la dirección indicada
         const normalized = Math.min(dist / Math.max(maxDist, 120), 2.5);
         const factor = 1 + Math.pow(normalized, 1.35) * 1.45;
         return {
@@ -1189,21 +1183,56 @@
         };
     }
 
+    function buildPieceGridNode(matrix, colorObj, cellSize, gap, expression) {
+        const rows = matrix.length;
+        const cols = matrix[0].length;
+        const width = cols * cellSize + (cols - 1) * gap;
+        const height = rows * cellSize + (rows - 1) * gap;
+
+        const grid = document.createElement('div');
+        grid.style.display = 'grid';
+        grid.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
+        grid.style.gap = `${gap}px`;
+        grid.style.width = `${width}px`;
+        grid.style.height = `${height}px`;
+
+        const svg = createKawaiiBlockSVG(colorObj, expression, false);
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const box = document.createElement('div');
+                box.style.width = `${cellSize}px`;
+                box.style.height = `${cellSize}px`;
+                if (matrix[r][c]) {
+                    box.innerHTML = svg;
+                }
+                grid.appendChild(box);
+            }
+        }
+        return { grid, width, height };
+    }
+
     function startDrag(slotIdx, clientX, clientY, isTouch) {
         if (isGameOver) return;
         const piece = trayPieces[slotIdx];
         if (!piece) return;
 
         initAudio();
-        const boardRect = boardGridEl.getBoundingClientRect();
-        const cellSize = boardRect.width / GRID_SIZE;
+        const gridRect = boardGridEl.getBoundingClientRect();
+        const wrapperRect = boardWrapperEl.getBoundingClientRect();
+        const gap = 4; // coincide con gap-1 de Tailwind
+        const cellSize = (gridRect.width - gap * (GRID_SIZE - 1)) / GRID_SIZE;
+        const stepX = cellSize + gap;
+        const stepY = (gridRect.height - gap * (GRID_SIZE - 1)) / GRID_SIZE + gap;
         const offsetY = isTouch ? -cellSize * 2.15 : 0;
 
         const rows = piece.matrix.length;
         const cols = piece.matrix[0].length;
-        const gap = 2;
-        const layerWidth = cols * cellSize + (cols - 1) * gap;
-        const layerHeight = rows * cellSize + (rows - 1) * gap;
+
+        const { grid: dragNode, width: layerWidth, height: layerHeight } =
+            buildPieceGridNode(piece.matrix, piece.color, cellSize, gap, 'excited');
+
+        const { grid: ghostNode } =
+            buildPieceGridNode(piece.matrix, piece.color, cellSize, gap, 'happy');
 
         dragging = {
             slot: slotIdx,
@@ -1211,78 +1240,75 @@
             rows,
             cols,
             cellSize,
-            gap,
+            stepX,
+            stepY,
             offsetY,
             startX: clientX,
             startY: clientY,
             layerWidth,
             layerHeight,
-            boardRect
+            gridRect,
+            gridMetrics: {
+                offsetLeft: gridRect.left - wrapperRect.left,
+                offsetTop: gridRect.top - wrapperRect.top,
+                stepX,
+                stepY
+            }
         };
 
         dragLayerEl.innerHTML = '';
-        dragLayerEl.style.display = 'grid';
-        dragLayerEl.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
-        dragLayerEl.style.gap = `${gap}px`;
         dragLayerEl.style.width = `${layerWidth}px`;
         dragLayerEl.style.height = `${layerHeight}px`;
-
-        const excitedSvg = createKawaiiBlockSVG(piece.color, 'excited', false);
-        for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-                const box = document.createElement('div');
-                box.style.width = `${cellSize}px`;
-                box.style.height = `${cellSize}px`;
-                if (piece.matrix[r][c]) {
-                    box.innerHTML = excitedSvg;
-                }
-                dragLayerEl.appendChild(box);
-            }
-        }
+        dragLayerEl.appendChild(dragNode);
         dragLayerEl.classList.remove('hidden');
+
+        ghostLayerEl.innerHTML = '';
+        ghostLayerEl.appendChild(ghostNode);
 
         const slotEl = document.querySelector(`.tray-slot[data-slot="${slotIdx}"]`);
         if (slotEl) slotEl.style.opacity = '0.25';
 
-        scheduleDragUpdate(clientX, clientY);
+        latestClientPos = { x: clientX, y: clientY };
+        flushDragFrame();
+    }
+
+    function flushDragFrame() {
+        rafDragId = null;
+        if (!dragging || !latestClientPos) return;
+
+        const { clientX: cx, clientY: cy } = { clientX: latestClientPos.x, clientY: latestClientPos.y };
+        const { gridRect, rows, cols, startX, startY, offsetY, stepX, stepY, gridMetrics } = dragging;
+
+        const rawDx = cx - startX;
+        const rawDy = cy - startY;
+        const scaled = applyExponentialDrag(rawDx, rawDy, gridRect.width * 0.55);
+
+        const minX = gridRect.left;
+        const maxX = gridRect.right;
+        const minY = gridRect.top;
+        const maxY = gridRect.bottom + Math.abs(offsetY);
+
+        const drawX = Math.max(minX, Math.min(maxX, startX + scaled.x));
+        const drawY = Math.max(minY, Math.min(maxY, startY + offsetY + scaled.y));
+
+        const tx = Math.round(drawX - dragging.layerWidth / 2);
+        const ty = Math.round(drawY - dragging.layerHeight / 2);
+        dragLayerEl.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+
+        const pieceLeft = drawX - dragging.layerWidth / 2;
+        const pieceTop = drawY - dragging.layerHeight / 2;
+
+        const targetC = Math.round((pieceLeft - gridRect.left) / stepX);
+        const targetR = Math.round((pieceTop - gridRect.top) / stepY);
+
+        updateGhostPreview(dragging.piece, targetR, targetC, gridMetrics);
     }
 
     function scheduleDragUpdate(clientX, clientY) {
-        pendingPointer = { clientX, clientY };
-        if (rafDragId !== null) return;
-
-        rafDragId = requestAnimationFrame(() => {
-            rafDragId = null;
-            if (!dragging || !pendingPointer) return;
-
-            const { clientX: cx, clientY: cy } = pendingPointer;
-            const { boardRect, rows, cols, startX, startY, offsetY } = dragging;
-
-            const rawDx = cx - startX;
-            const rawDy = cy - startY;
-            const scaled = applyExponentialDrag(rawDx, rawDy, boardRect.width * 0.55);
-
-            // Limitar la posición visual a los bordes visibles del área de juego
-            const minX = boardRect.left;
-            const maxX = boardRect.right;
-            const minY = boardRect.top;
-            const maxY = boardRect.bottom + Math.abs(offsetY);
-
-            const drawX = Math.max(minX, Math.min(maxX, startX + scaled.x));
-            const drawY = Math.max(minY, Math.min(maxY, startY + offsetY + scaled.y));
-
-            const tx = Math.round(drawX - dragging.layerWidth / 2);
-            const ty = Math.round(drawY - dragging.layerHeight / 2);
-            dragLayerEl.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
-
-            const cellW = boardRect.width / GRID_SIZE;
-            const cellH = boardRect.height / GRID_SIZE;
-
-            const targetC = Math.round((drawX - boardRect.left) / cellW - cols / 2);
-            const targetR = Math.round((drawY - boardRect.top) / cellH - rows / 2);
-
-            showGhostPreview(dragging.piece, targetR, targetC);
-        });
+        latestClientPos = { x: clientX, y: clientY };
+        if (rafDragId === null) {
+            rafDragId = requestAnimationFrame(flushDragFrame);
+        }
     }
 
     function endDrag() {
@@ -1290,7 +1316,7 @@
             cancelAnimationFrame(rafDragId);
             rafDragId = null;
         }
-        pendingPointer = null;
+        latestClientPos = null;
 
         if (!dragging) return;
         const slotIdx = dragging.slot;
@@ -1300,6 +1326,8 @@
         dragLayerEl.classList.add('hidden');
         dragLayerEl.style.transform = 'translate3d(-9999px, -9999px, 0)';
         dragLayerEl.innerHTML = '';
+
+        ghostLayerEl.innerHTML = '';
 
         const preview = lastPreview;
         clearPreviewHighlights();
