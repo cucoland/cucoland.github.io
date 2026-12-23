@@ -133,6 +133,26 @@ input,select{padding:2px 6px;border-radius:5px}
  <p class="none" id="pi"></p>
  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="b" id="pc">Cancelar</button><button class="b p" id="pg">Imprimir</button></div></dialog>
 <script>
+// Conteo exacto de cruces con busqueda binaria por coordenada X.
+// Sustituye el producto cartesiano de todos los segmentos horizontales y verticales.
+function fastCrossings(lines){
+ const H=[],V=[];
+ lines.forEach((l,i)=>{const g=l.g||('s'+i),pts=l.pts;
+  for(let j=1;j<pts.length;j++){
+   const a=pts[j-1],b=pts[j];
+   if(a[1]===b[1])H.push([g,Math.min(a[0],b[0])+1,Math.max(a[0],b[0])-1,a[1]]);
+   if(a[0]===b[0])V.push([g,a[0],Math.min(a[1],b[1])+1,Math.max(a[1],b[1])-1]);
+  }
+ });
+ V.sort((a,b)=>a[1]-b[1]);let n=0;
+ for(const h of H){let lo=0,hi=V.length;
+  while(lo<hi){const m=(lo+hi)>>>1;if(V[m][1]<=h[1])lo=m+1;else hi=m}
+  for(let j=lo;j<V.length&&V[j][1]<h[2];j++){
+   const v=V[j];if(h[0]!==v[0]&&h[3]>v[2]&&h[3]<v[3])n++;
+  }
+ }
+ return n;
+}
 function buildLayout(S){
 const CW=320,CH=104,GV=28,NS=18,NI=30,CG=120,STEP=CW+CG,GAP=Math.ceil(GV*1.1),RGAP=60,MID=70,DW=2*NS,PADV=Math.ceil(GV*1.1);
 const P=new Map(S.persons.map(p=>[p.id,p]));
@@ -405,9 +425,7 @@ const render=()=>{cards.length=0;lines.length=0;sq.length=0;txt.length=0;notes.l
  if(sides.length&&M)notes.push({x:sides[sides.length-1].x0-minX,y:30,text:'Línea materna'});
  const cnt={};cards.forEach(c=>cnt[c.pid]=(cnt[c.pid]||0)+1);const seenp=new Set();cards.forEach(c=>{c.dup=cnt[c.pid]>1&&(c.isdup||seenp.has(c.pid));if(!c.isdup)seenp.add(c.pid)});
  dims.W=Math.max(...cards.map(c=>c.x))+CW+70;dims.H=Math.max(...cards.map(c=>c.y))+CH+70};
-const crossCount=()=>{const seg=[];lines.forEach((l,i)=>{for(let k=0;k<l.pts.length-1;k++)seg.push([l.g||('s'+i),l.pts[k],l.pts[k+1]])});
- const H=seg.filter(q=>q[1][1]===q[2][1]),V=seg.filter(q=>q[1][0]===q[2][0]);let n=0;
- H.forEach(h=>V.forEach(v=>{if(h[0]===v[0])return;const hx0=Math.min(h[1][0],h[2][0]),hx1=Math.max(h[1][0],h[2][0]),vy0=Math.min(v[1][1],v[2][1]),vy1=Math.max(v[1][1],v[2][1]);if(v[1][0]>hx0+1&&v[1][0]<hx1-1&&h[1][1]>vy0+1&&h[1][1]<vy1-1)n++}));return n};
+const crossCount=()=>fastCrossings(lines);
 render();
 if(!cards.length)return{cards:[],lines:[],sq:[],txt:[],notes:[],hub:null,W:800,H:400,CW,CH,GV,P,shown:new Set(),hidden:S.persons.length,orientKeys:[],toggle:()=>0,orient:()=>({}),crossCount:()=>0};
 const shown=new Set(cards.map(c=>c.pid));
@@ -435,12 +453,48 @@ OUT.polish=()=>{let base=costAll();const interesting=new Set(orientUnits);
  return base};
 return OUT;
 }
-let polT=0;
-function schedulePolish(){clearTimeout(polT);if(LY)LY.pol=false;polT=setTimeout(()=>{const v=document.getElementById('v-tree');if(!v||!v.classList.contains('on')||!LY||!LY.polish)return;const cur=LY;$('#hid').textContent='Optimizando cruces…';setTimeout(()=>{if(cur!==LY)return;cur.polish();cur.pol=true;draw()},40)},500)}
-function crossingsOf(L){const seg=[];L.lines.forEach((l,i)=>{for(let k=0;k<l.pts.length-1;k++)seg.push([l.g||('s'+i),l.pts[k],l.pts[k+1]])});
- const H=seg.filter(q=>q[1][1]===q[2][1]),V=seg.filter(q=>q[1][0]===q[2][0]);let n=0;
- H.forEach(h=>V.forEach(v=>{if(h[0]===v[0])return;const hx0=Math.min(h[1][0],h[2][0]),hx1=Math.max(h[1][0],h[2][0]),vy0=Math.min(v[1][1],v[2][1]),vy1=Math.max(v[1][1],v[2][1]);
-  if(v[1][0]>hx0+1&&v[1][0]<hx1-1&&h[1][1]>vy0+1&&h[1][1]<vy1-1)n++}));return n}
+let polT=0,polWorker=null,polVersion=0;
+function schedulePolish(){
+ clearTimeout(polT);const version=++polVersion;
+ if(polWorker){polWorker.terminate();polWorker=null}
+ if(!LY||LY.pol)return;
+ const current=LY;
+ // El arbol inicial se muestra inmediatamente. El refinamiento usa otro hilo,
+ // sin bloquear desplazamiento, zoom, pulsaciones ni la pantalla del movil.
+ polT=setTimeout(()=>{
+  if(version!==polVersion||current!==LY)return;
+  const v=document.getElementById('v-tree');
+  if(!v||!v.classList.contains('on'))return;
+  if(typeof Worker==='undefined'||typeof Blob==='undefined'||typeof URL.createObjectURL!=='function'){
+   // Compatibilidad con navegadores antiguos: se conserva el algoritmo original.
+   setTimeout(()=>{if(version!==polVersion||current!==LY)return;current.polish();current.pol=true;draw()},0);return;
+  }
+  let url=null;
+  try{
+   const workerCode=`${fastCrossings.toString()}
+${buildLayout.toString()}
+`+
+    `self.onmessage=function(ev){try{const L=buildLayout(ev.data);L.polish();self.postMessage({ok:true,W:L.W,H:L.H,cards:L.cards.map(c=>({pid:c.pid,x:c.x,y:c.y,isdup:c.isdup,dup:c.dup})),lines:L.lines,sq:L.sq.map(q=>({x:q.x,y:q.y,s:q.s,ended:q.ended,u:q.u,par:q.par})),txt:L.txt,notes:L.notes});}catch(e){self.postMessage({ok:false,error:String(e)})}};`;
+   url=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
+   const w=new Worker(url);polWorker=w;URL.revokeObjectURL(url);url=null;
+   w.onmessage=e=>{
+    if(version!==polVersion||current!==LY||w!==polWorker)return;
+    polWorker=null;w.terminate();
+    if(!e.data.ok){console.warn('Optimizacion:',e.data.error);setTimeout(()=>{if(version!==polVersion||current!==LY)return;current.polish();current.pol=true;draw()},0);return}
+    const r=e.data;
+    current.cards=r.cards;current.lines=r.lines;current.sq=r.sq;
+    current.txt=r.txt;current.notes=r.notes;current.W=r.W;current.H=r.H;
+    current.pol=true;
+    if(document.getElementById('v-tree').classList.contains('on'))draw();
+   };
+   w.onerror=e=>{if(w===polWorker){polWorker=null;w.terminate()}console.warn('Optimizacion en segundo plano no disponible',e.message);setTimeout(()=>{if(version!==polVersion||current!==LY)return;current.polish();current.pol=true;draw()},0)};
+   // No se transfieren las fotografias: solo datos de parentesco y posiciones.
+   w.postMessage({persons:S.persons,unions:S.unions,root:S.root,orient:S.orient,flipKeys:S.flipKeys});
+  }catch(e){if(url)URL.revokeObjectURL(url);console.warn('Web Worker no disponible',e);setTimeout(()=>{if(version!==polVersion||current!==LY)return;current.polish();current.pol=true;draw()},0)}
+ },60);
+}
+
+function crossingsOf(L){return fastCrossings(L.lines)}
 function layoutOpt(){S.flipKeys=S.flipKeys||[];let L=buildLayout(S);let base=crossingsOf(L);
  [...new Set(L.flipCands||[])].forEach(k=>{const t=S.flipKeys.slice(),ix=t.indexOf(k);if(ix>=0)t.splice(ix,1);else t.push(k);const old=S.flipKeys;S.flipKeys=t;const L2=buildLayout(S);const c=crossingsOf(L2);if(c<base){base=c;L=L2}else S.flipKeys=old});
  return L}
@@ -478,7 +532,7 @@ const RINGS='<svg width="26" height="16" viewBox="0 0 26 16"><circle cx="9" cy="
 function cardEl(p,c,dx,dy){const e=document.createElement('div');const a=age(p);const dead=p.x||p.d;
  e.className='card '+(p.s||'H')+(p.g?' dl':'')+(p.u?' u':'')+(SEL.has(p.id)?' sel':'')+(p.id===S.root?' rt':'');e.dataset.p=p.id;e.dataset.i=c.pid;
  e.style.cssText=`left:${c.x-dx}px;top:${c.y-dy}px;width:${LY.CW}px;height:${LY.CH}px`;
- const ph=p.f!=null&&S.thumbs[p.f]?`<img class="ph" src="${S.thumbs[p.f]}">`:`<div class="ph">${(p.n||p.a||'?')[0].toUpperCase()}</div>`;
+ const ph=p.f!=null&&S.thumbs[p.f]?`<img class="ph" loading="lazy" decoding="async" src="${S.thumbs[p.f]}">`:`<div class="ph">${(p.n||p.a||'?')[0].toUpperCase()}</div>`;
  const esc=s=>String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
  e.innerHTML=(dead?'<div class="tri"></div>':'')+ph+`<div class="nm">${esc(nm(p).replace('(sin nombre)',''))}</div>`+(a!==''?`<div class="ag">${a} años</div>`:'')+(p.b?`<div class="bd">${fd(p.b)}</div>`:'')+(p.d?`<div class="dd">${fd(p.d)}</div>`:'')+(dead&&a!==''?'<div class="cr">✝</div>':dead?'<div class="cr" style="left:94px;top:52px">✝</div>':'')+(c.dup?'<div class="dp" title="Aparece también en su propia familia">↗</div>':'');
  return e}
