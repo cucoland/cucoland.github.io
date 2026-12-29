@@ -34,6 +34,13 @@
             padding: 8px 10px;
         }
 
+        @media (max-width: 639px) and (orientation: portrait) {
+            body {
+                padding-left: 0;
+                padding-right: 0;
+            }
+        }
+
         @media (min-width: 640px) {
             body { padding: 10px 16px; }
         }
@@ -169,14 +176,37 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 6px;
+            gap: 4px;
             margin: auto 0;
+            width: 100%;
+            max-width: 440px;
             flex-shrink: 0;
+        }
+
+        #grav-top-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         .canvas-frame {
             padding: 8px;
             border-radius: 26px;
+        }
+
+        @media (max-width: 639px) and (orientation: portrait) {
+            main {
+                max-width: 100%;
+            }
+            .canvas-frame {
+                padding: 0;
+                margin: 0;
+                width: 100%;
+                border-radius: 0;
+                border-left: 0;
+                border-right: 0;
+            }
         }
 
         #game-canvas {
@@ -185,19 +215,23 @@
             touch-action: none;
         }
 
+        @media (max-width: 639px) and (orientation: portrait) {
+            #game-canvas {
+                border-radius: 0;
+            }
+        }
+
         #gravity-controls {
+            position: relative;
+            width: 100%;
+            height: 32px;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
         }
 
-        .grav-label {
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: 0.05em;
-            color: #9E7B72;
-            margin-right: 2px;
+        @media (min-width: 640px) {
+            #gravity-controls { height: 36px; }
         }
 
         .grav-btn {
@@ -215,8 +249,24 @@
         }
 
         @media (min-width: 640px) {
-            .grav-label { font-size: 11px; }
             .grav-btn { width: 40px; height: 36px; }
+        }
+
+        #grav-left {
+            position: absolute;
+            left: 0;
+            top: 0;
+        }
+
+        #grav-down {
+            position: relative;
+            z-index: 2;
+        }
+
+        #grav-right {
+            position: absolute;
+            right: 0;
+            top: 0;
         }
 
         .grav-btn:active { transform: scale(0.92); }
@@ -229,19 +279,31 @@
         }
 
         #surrender-btn {
+            position: absolute;
+            right: 46px;
+            top: 0;
             height: 32px;
-            padding: 0 10px;
+            padding: 0 8px;
             border-radius: 12px;
             align-items: center;
             justify-content: center;
             gap: 4px;
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 800;
             color: #D94A7A;
             border-color: #FF9EBB;
             background: #FFF0F5;
             cursor: pointer;
             transition: transform 0.12s ease, background-color 0.15s ease;
+        }
+
+        @media (min-width: 640px) {
+            #surrender-btn {
+                right: 50px;
+                height: 36px;
+                padding: 0 10px;
+                font-size: 11px;
+            }
         }
 
         #surrender-btn:hover { background: #FFE3EC; }
@@ -698,14 +760,16 @@
 
     <!-- Arena central 8x8 + controles de gravedad -->
     <main>
+        <div id="grav-top-row">
+            <button id="grav-up" type="button" data-grav="up" aria-label="Gravedad arriba" class="grav-btn kawaii-card">↑</button>
+        </div>
+
         <div class="kawaii-card canvas-frame">
             <canvas id="game-canvas"></canvas>
         </div>
 
         <div id="gravity-controls">
-            <span class="grav-label">GRAVEDAD:</span>
             <button id="grav-left" type="button" data-grav="left" aria-label="Gravedad izquierda" class="grav-btn kawaii-card">←</button>
-            <button id="grav-up" type="button" data-grav="up" aria-label="Gravedad arriba" class="grav-btn kawaii-card">↑</button>
             <button id="grav-down" type="button" data-grav="down" aria-label="Gravedad abajo" class="grav-btn kawaii-card active">↓</button>
             <button id="grav-right" type="button" data-grav="right" aria-label="Gravedad derecha" class="grav-btn kawaii-card">→</button>
             <button id="surrender-btn" type="button" aria-label="Rendirse y terminar partida" class="hidden kawaii-card">🏳️ Rendirse</button>
@@ -2074,7 +2138,6 @@
                 const deltaX = (clientX - dragState.startClientX) * gain;
                 const deltaY = (clientY - dragState.startClientY) * gain;
 
-                // En táctil desplazamos la pieza por encima del dedo para mantenerla siempre visible
                 const hPx = dragState.piece.heightCells * dragState.miniSize;
                 const fingerClearance = isTouch ? Math.max(58, hPx * 1.15 + 28) : Math.max(22, hPx * 0.55);
 
@@ -2353,6 +2416,7 @@
                 const headerEl = document.getElementById('game-header');
                 const footerEl = document.getElementById('game-footer');
                 const gravEl = document.getElementById('gravity-controls');
+                const topGravEl = document.getElementById('grav-top-row');
                 const bodyStyle = window.getComputedStyle(document.body);
                 const padY = (parseFloat(bodyStyle.paddingTop) || 0) + (parseFloat(bodyStyle.paddingBottom) || 0);
                 const padX = (parseFloat(bodyStyle.paddingLeft) || 0) + (parseFloat(bodyStyle.paddingRight) || 0);
@@ -2360,9 +2424,13 @@
                 const headerH = headerEl ? headerEl.getBoundingClientRect().height : 0;
                 const footerH = footerEl ? footerEl.getBoundingClientRect().height : 0;
                 const gravH = gravEl ? gravEl.getBoundingClientRect().height : 0;
+                const topGravH = topGravEl ? topGravEl.getBoundingClientRect().height : 0;
 
-                const availW = Math.max(160, Math.min(viewportW - padX - 30, 440));
-                const availH = Math.max(160, viewportH - padY - headerH - footerH - gravH - 38);
+                const isPortraitMobile = viewportW < 640 && viewportH >= viewportW;
+                const availW = isPortraitMobile
+                    ? Math.max(160, viewportW)
+                    : Math.max(160, Math.min(viewportW - padX - 30, 440));
+                const availH = Math.max(160, viewportH - padY - headerH - footerH - gravH - topGravH - 36);
                 const size = Math.max(160, Math.min(availW, availH));
 
                 CELL = Math.max(20, Math.floor(size / COLS));
