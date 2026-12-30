@@ -142,7 +142,7 @@
             border-radius: 18px;
             overflow: hidden;
             box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.95);
-            background: #f8fafc;
+            background: var(--cell-bg, #f8fafc);
         }
 
         .pipe-cell {
@@ -152,9 +152,9 @@
             border-radius: 0;
             margin: 0;
             padding: 0;
-            background: rgba(255, 255, 255, 0.92);
+            background: var(--cell-bg, rgba(255, 255, 255, 0.92));
             /* Very subtle grid hairlines that never break pipe continuity */
-            box-shadow: inset 0 0 0 0.5px rgba(148, 163, 184, 0.18);
+            box-shadow: inset 0 0 0 0.5px rgba(148, 163, 184, 0.22);
             cursor: pointer;
             transition: background-color 0.2s ease;
             display: flex;
@@ -163,16 +163,23 @@
             overflow: visible;
         }
         .pipe-cell:hover:not(.is-locked):not(.is-special) {
-            background: rgba(240, 249, 255, 0.98);
+            background: var(--cell-hover, rgba(240, 249, 255, 0.98));
             z-index: 2;
         }
         .pipe-cell.is-locked {
-            background: rgba(226, 232, 240, 0.95);
+            background: var(--cell-locked, rgba(226, 232, 240, 0.95));
             cursor: not-allowed;
         }
         .pipe-cell.is-special {
             cursor: default;
-            background: rgba(255, 255, 255, 0.98);
+            background: var(--cell-bg, rgba(255, 255, 255, 0.98));
+        }
+        .pipe-cell.is-extinguished {
+            background: #38bdf8;
+            border: 4px solid var(--pipe-border, #1d4ed8);
+            border-radius: 16px;
+            box-shadow: none;
+            z-index: 3;
         }
         .pipe-rotator {
             width: 100%;
@@ -535,6 +542,9 @@
                 bg: 'linear-gradient(180deg, #bae6fd 0%, #e0f2fe 50%, #dcfce7 100%)',
                 pipeColor: '#7dd3fc',
                 pipeBorder: '#0284c7',
+                cellBg: '#e0f2fe',
+                cellHover: '#bae6fd',
+                cellLocked: '#cbd5e1',
                 decorHTML: `
                     <div class="absolute top-12 left-0 text-5xl opacity-80" style="animation: cloudDrift 28s linear infinite;">☁️</div>
                     <div class="absolute top-28 left-0 text-4xl opacity-70" style="animation: cloudDrift 36s linear 8s infinite;">☁️</div>
@@ -552,6 +562,9 @@
                 bg: 'linear-gradient(180deg, #fef08a 0%, #fde68a 50%, #fbbf24 100%)',
                 pipeColor: '#fb923c',
                 pipeBorder: '#c2410c',
+                cellBg: '#fef3c7',
+                cellHover: '#fde68a',
+                cellLocked: '#e5d5b7',
                 decorHTML: `
                     <div class="absolute top-8 right-10 text-6xl anim-sparkle">☀️</div>
                     <div class="absolute bottom-0 left-0 right-0 flex justify-around items-end pb-2 opacity-80 text-7xl sm:text-8xl select-none">
@@ -568,6 +581,9 @@
                 bg: 'linear-gradient(180deg, #cbd5e1 0%, #94a3b8 60%, #64748b 100%)',
                 pipeColor: '#a78bfa',
                 pipeBorder: '#6d28d9',
+                cellBg: '#e2e8f0',
+                cellHover: '#cbd5e1',
+                cellLocked: '#94a3b8',
                 decorHTML: `
                     <div class="absolute top-6 left-8 text-5xl anim-float">💡</div>
                     <div class="absolute top-6 right-8 text-5xl anim-wiggle">🕸️</div>
@@ -581,6 +597,9 @@
                 bg: 'linear-gradient(180deg, #a7f3d0 0%, #d9f99d 60%, #86efac 100%)',
                 pipeColor: '#4ade80',
                 pipeBorder: '#15803d',
+                cellBg: '#dcfce7',
+                cellHover: '#bbf7d0',
+                cellLocked: '#cbd5e1',
                 decorHTML: `
                     <div class="absolute top-10 left-0 text-5xl opacity-80" style="animation: cloudDrift 32s linear infinite;">☁️</div>
                     <div class="absolute bottom-0 left-0 right-0 flex justify-between items-end px-6 pb-2 text-7xl sm:text-8xl opacity-85 select-none">
@@ -598,6 +617,9 @@
                 bg: 'linear-gradient(180deg, #67e8f9 0%, #38bdf8 55%, #0284c7 100%)',
                 pipeColor: '#f472b6',
                 pipeBorder: '#be185d',
+                cellBg: '#cffafe',
+                cellHover: '#a5f3fc',
+                cellLocked: '#cbd5e1',
                 decorHTML: `
                     <div class="absolute top-8 left-10 text-6xl anim-sparkle">☀️</div>
                     <div class="absolute bottom-10 left-6 text-7xl anim-wiggle">🌴</div>
@@ -612,6 +634,10 @@
             const pick = SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)];
             currentScenario = pick;
             document.body.style.background = pick.bg;
+            document.documentElement.style.setProperty('--pipe-border', pick.pipeBorder);
+            document.documentElement.style.setProperty('--cell-bg', pick.cellBg);
+            document.documentElement.style.setProperty('--cell-hover', pick.cellHover);
+            document.documentElement.style.setProperty('--cell-locked', pick.cellLocked);
             scenarioBg.innerHTML = pick.decorHTML;
             scenarioBadge.innerHTML = `<span>${pick.emoji} ${pick.name}</span>`;
         }
@@ -855,28 +881,42 @@
             const wH = isDouble ? cell.waterDirs.h : waterOn;
 
             if (cell.type === 'start') {
+                // Draw spout, handle and body oriented toward cell.dir (0:U, 1:R, 2:D, 3:L),
+                // then keep the kawaii face upright in screen space.
                 const angle = (cell.dir - 1) * 90;
+                const faceOffset = {
+                    0: { dx: 0, dy: 4 },
+                    1: { dx: -4, dy: 0 },
+                    2: { dx: 0, dy: -4 },
+                    3: { dx: 4, dy: 0 }
+                }[cell.dir] || { dx: 0, dy: 0 };
+                const fx = 46 + faceOffset.dx;
+                const fy = 50 + faceOffset.dy;
+
                 return `
-                    <div class="w-full h-full flex items-center justify-center" style="transform: rotate(${angle}deg);">
-                        <svg viewBox="0 0 100 100" class="w-full h-full">
-                            <!-- Seamless spout extending to x=100 -->
-                            <rect x="48" y="34" width="52" height="32" fill="#60a5fa" stroke="#1d4ed8" stroke-width="4"/>
-                            <rect x="48" y="40" width="52" height="20" fill="${wColor}" opacity="0.9"/>
+                    <svg viewBox="0 0 100 100" class="w-full h-full">
+                        <g transform="translate(50, 50) rotate(${angle}) translate(-50, -50)">
+                            <!-- Seamless spout extending to x=100 (matches pipe width & colors) -->
+                            <rect x="48" y="29" width="52" height="42" fill="${pBorder}"/>
+                            <rect x="48" y="35" width="52" height="30" fill="${pColor}"/>
+                            <rect x="48" y="40" width="52" height="20" fill="${wColor}" opacity="${waterOn ? 1 : 0}"/>
                             <!-- Handle -->
                             <rect x="34" y="16" width="24" height="10" rx="5" fill="#f472b6" stroke="#be185d" stroke-width="3"/>
                             <rect x="42" y="24" width="8" height="14" fill="#be185d"/>
                             <!-- Body -->
-                            <circle cx="46" cy="50" r="26" fill="#93c5fd" stroke="#1d4ed8" stroke-width="4"/>
-                            <!-- Kawaii face on Tap -->
-                            <circle cx="38" cy="48" r="3.8" fill="#1e3a8a"/>
-                            <circle cx="54" cy="48" r="3.8" fill="#1e3a8a"/>
-                            <circle cx="37" cy="46.5" r="1.3" fill="#fff"/>
-                            <circle cx="53" cy="46.5" r="1.3" fill="#fff"/>
-                            <circle cx="32" cy="55" r="4" fill="#fb7185" opacity="0.6"/>
-                            <circle cx="60" cy="55" r="4" fill="#fb7185" opacity="0.6"/>
-                            <path d="M41 55 Q46 61 51 55" stroke="#1e3a8a" stroke-width="3" fill="none" stroke-linecap="round"/>
-                        </svg>
-                    </div>`;
+                            <circle cx="46" cy="50" r="26" fill="#fddb91" stroke="#b5b5b5" stroke-width="4"/>
+                        </g>
+                        <!-- Upright Kawaii face on Tap -->
+                        <g transform="translate(${fx}, ${fy})">
+                            <circle cx="-8" cy="-2" r="3.8" fill="#1e3a8a"/>
+                            <circle cx="8" cy="-2" r="3.8" fill="#1e3a8a"/>
+                            <circle cx="-9" cy="-3.5" r="1.3" fill="#fff"/>
+                            <circle cx="7" cy="-3.5" r="1.3" fill="#fff"/>
+                            <circle cx="-14" cy="5" r="4" fill="#fb7185" opacity="0.6"/>
+                            <circle cx="14" cy="5" r="4" fill="#fb7185" opacity="0.6"/>
+                            <path d="M-5 5 Q0 11 5 5" stroke="#1e3a8a" stroke-width="3" fill="none" stroke-linecap="round"/>
+                        </g>
+                    </svg>`;
             }
 
             if (cell.type === 'end') {
@@ -1118,6 +1158,7 @@
                 const r = parseInt(div.dataset.r, 10);
                 const c = parseInt(div.dataset.c, 10);
                 const cell = board[r][c];
+                div.classList.toggle('is-extinguished', cell.type === 'end' && isLevelWon);
                 const rotWrap = div.querySelector('.pipe-rotator');
                 if (rotWrap) {
                     // Render in screen-space coordinates with global lighting
