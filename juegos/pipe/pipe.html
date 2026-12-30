@@ -214,15 +214,8 @@
         <!-- Header / HUD -->
         <header class="w-full flex flex-wrap items-center justify-between gap-2 bg-white/85 backdrop-blur-md px-4 py-2.5 rounded-3xl shadow-lg border-2 border-white">
             <div class="flex items-center gap-2.5">
-                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-500 flex items-center justify-center text-white text-xl shadow-md anim-bounce">
-                    💧
-                </div>
-                <div>
-                    <h1 class="text-lg sm:text-xl font-bold text-slate-700 leading-tight">Tuberías Kawaii</h1>
-                    <div id="scenario-badge" class="text-xs font-semibold text-slate-500 flex items-center gap-1">
-                        <span>🏔️ Montaña</span>
-                    </div>
-                </div>
+                <button id="menu-btn" class="btn-kawaii px-4 py-2 bg-gradient-to-b from-sky-400 to-blue-500 text-white">☰ Menú</button>
+                <div id="scenario-badge" class="text-xs font-semibold text-slate-500"></div>
             </div>
 
             <div class="flex items-center gap-2">
@@ -240,6 +233,11 @@
             </div>
         </header>
 
+        <div class="w-full flex justify-center gap-2 text-sm font-bold">
+            <div class="bg-white/90 border-2 border-white rounded-2xl px-3 py-1 text-sky-700 shadow-sm">🎯 Puntos del nivel: <span id="points-display">25</span></div>
+            <div class="bg-white/90 border-2 border-white rounded-2xl px-3 py-1 text-amber-700 shadow-sm">🏆 Total: <span id="total-display">0</span></div>
+        </div>
+
         <!-- Status Message Pill -->
         <div id="status-banner" class="px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border-2 border-white shadow-sm text-sm sm:text-base font-semibold text-slate-700 text-center transition-all duration-300">
             ¡Cierra el circuito sin fugas para llevar el agua al fuego!
@@ -253,22 +251,21 @@
                 </div>
             </div>
         </main>
+        <div class="w-full flex justify-center min-h-[56px]">
+            <button id="next-btn" class="btn-kawaii hidden px-7 py-2.5 bg-gradient-to-b from-emerald-400 to-emerald-500 text-white text-lg">Siguiente nivel ➡️</button>
+        </div>
 
         <!-- Controls Row -->
         <div class="w-full flex flex-wrap items-center justify-center gap-3 mt-1 pb-2">
             <button id="open-tap-btn" class="btn-kawaii px-6 py-3 bg-gradient-to-b from-sky-400 to-blue-500 text-white text-base sm:text-lg flex items-center gap-2">
                 <span>🚰</span>
-                <span>Comprobar Flujo</span>
+                <span id="tap-label">Abrir grifo</span>
             </button>
             <button id="new-board-btn" class="btn-kawaii px-5 py-3 bg-gradient-to-b from-pink-400 to-rose-400 text-white text-sm sm:text-base flex items-center gap-1.5">
                 <span>🎲</span>
                 <span>Nuevo Tablero</span>
             </button>
-            <button id="auto-flow-btn" class="btn-kawaii px-4 py-3 bg-white/95 text-slate-700 text-xs sm:text-sm flex items-center gap-1.5 border-slate-200">
-                <span id="auto-flow-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
-                <span>Flujo en vivo: <span id="auto-flow-text">ON</span></span>
-            </button>
-        </div>
+            </div>
 
         <!-- Mini Legend -->
         <div class="w-full max-w-[480px] bg-white/75 backdrop-blur-sm rounded-2xl px-3 py-2 border border-white/90 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-medium text-slate-600">
@@ -278,16 +275,44 @@
             <span>➕ Cruce</span>
             <span>🌉 Doble</span>
             <span>⛔ Tapón</span>
+            <span>🌀 Bordes conectados</span>
             <span class="text-rose-600 font-bold">💧 Borde rojo = Fuga</span>
         </div>
     </div>
 
-    <!-- Victory Overlay Toast -->
-    <div id="victory-overlay" class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-300">
-        <div class="bg-white/95 backdrop-blur-md border-4 border-amber-300 rounded-[32px] px-8 py-6 shadow-2xl text-center transform scale-75 transition-transform duration-300" id="victory-card">
-            <div class="text-5xl mb-2 anim-bounce">🎉✨</div>
-            <h2 class="text-2xl sm:text-3xl font-bold text-slate-800">¡Fuego apagado!</h2>
-            <p class="text-slate-600 font-semibold mt-1">Circuito perfecto sin fugas. ¡Nivel <span id="next-level-num">2</span>!</p>
+    <!-- Score toast -->
+    <div id="score-toast" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[280px] pointer-events-none opacity-0 transition-opacity duration-500 bg-white/95 border-4 border-amber-300 rounded-3xl px-5 py-3 shadow-2xl text-center font-semibold text-slate-600"></div>
+
+    <!-- Menu -->
+    <div id="menu-overlay" class="hidden fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white border-4 border-sky-200 rounded-[28px] shadow-2xl p-5 text-slate-700">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-2xl font-bold">Menú</h2>
+                <button id="menu-close" class="w-9 h-9 rounded-full border-2 border-slate-200 font-bold" aria-label="Cerrar menú">✕</button>
+            </div>
+            <button id="auto-flow-btn" class="btn-kawaii w-full px-4 py-2.5 bg-sky-50 flex items-center justify-center gap-2">
+                <span id="auto-flow-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+                <span>Flujo en vivo: <span id="auto-flow-text">Encendido</span></span>
+            </button>
+            <div class="flex gap-2 mt-5 mb-3">
+                <button id="tab-fame" class="flex-1 rounded-full py-2 font-bold border-2 border-amber-300">🏆 Hall of fame</button>
+                <button id="tab-help" class="flex-1 rounded-full py-2 font-bold border-2 border-sky-300">📖 Instrucciones</button>
+            </div>
+            <section id="panel-fame">
+                <label class="text-sm font-semibold" for="player-name">Tu nombre</label>
+                <div class="flex gap-2 mt-1 mb-3">
+                    <input id="player-name" maxlength="16" value="Jugador" class="flex-1 min-w-0 rounded-2xl border-2 border-slate-200 px-3 py-1.5" style="user-select:text">
+                    <button id="new-game-btn" class="rounded-2xl bg-pink-400 text-white font-bold px-3">Nueva partida</button>
+                </div>
+                <ol id="fame-list" class="space-y-1"></ol>
+            </section>
+            <section id="panel-help" class="hidden text-sm space-y-2">
+                <p>💧 Gira las piezas para llevar el agua del grifo al fuego, sin ninguna fuga. Las piezas con 🔒 no giran.</p>
+                <p>🚰 <b>Abrir grifo</b> deja correr el agua y <b>Cerrar grifo</b> la detiene. Con el flujo en vivo encendido, el agua se actualiza en cada giro. Apagado, al girar una pieza el grifo se cierra.</p>
+                <p>🌀 <b>Puerta dimensional:</b> el agua que sale por un borde reaparece en el opuesto (derecha e izquierda, arriba y abajo). Si la pieza de ese lado no la recibe, se marca la fuga en rojo.</p>
+                <p>⭐ <b>Puntos:</b> cada nivel empieza con 25 y cada giro resta 1, hasta llegar a 0. Al resolverlo sumas lo que quede más 2 puntos por cada pieza del circuito (sin contar grifo ni fuego).</p>
+                <p>🎲 <b>Nuevo Tablero</b> cambia el tablero del nivel y reinicia sus 25 puntos.</p>
+            </section>
         </div>
     </div>
 
@@ -312,6 +337,15 @@
         let isAnimatingWater = false;
         let autoFlow = true;
         let flowTimer = null;
+        let tapOpen = false;
+        let moves = 0;
+        let totalScore = 0;
+        let runId = Date.now();
+        let playerName = 'Jugador';
+        let fame = [];
+        let toastTimer = null;
+        try { fame = JSON.parse(localStorage.getItem('tuberiasFame')) || []; } catch (e) {}
+        const $ = id => document.getElementById(id);
         let currentScenario = null;
 
         // DOM references
@@ -327,9 +361,6 @@
         const autoFlowBtn = document.getElementById('auto-flow-btn');
         const autoFlowDot = document.getElementById('auto-flow-dot');
         const autoFlowText = document.getElementById('auto-flow-text');
-        const victoryOverlay = document.getElementById('victory-overlay');
-        const victoryCard = document.getElementById('victory-card');
-        const nextLevelNum = document.getElementById('next-level-num');
 
         // ============================================================
         // 2. SOUND ENGINE (Web Audio API - No external files)
@@ -602,13 +633,18 @@
             function dfs(r, c) {
                 visited[r][c] = true;
                 path.push({ r, c });
-                if (r === endPos.r && c === endPos.c) return path.length >= 6;
+                if (r === endPos.r && c === endPos.c) {
+                    if (path.length >= 6) return true;
+                    path.pop();
+                    visited[r][c] = false;
+                    return false;
+                }
 
                 const shuffled = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
                 for (const d of shuffled) {
-                    const nr = r + DIRS[d].r;
-                    const nc = c + DIRS[d].c;
-                    if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && !visited[nr][nc]) {
+                    const nr = (r + DIRS[d].r + GRID_SIZE) % GRID_SIZE;
+                    const nc = (c + DIRS[d].c + GRID_SIZE) % GRID_SIZE;
+                    if (!visited[nr][nc]) {
                         if (dfs(nr, nc)) return true;
                     }
                 }
@@ -635,9 +671,11 @@
         }
 
         function getDirBetween(a, b) {
-            if (b.r < a.r) return 0;
-            if (b.c > a.c) return 1;
-            if (b.r > a.r) return 2;
+            const dr = (b.r - a.r + GRID_SIZE) % GRID_SIZE;
+            const dc = (b.c - a.c + GRID_SIZE) % GRID_SIZE;
+            if (dr === GRID_SIZE - 1) return 0;
+            if (dc === 1) return 1;
+            if (dr === 1) return 2;
             return 3;
         }
 
@@ -646,6 +684,10 @@
             isLevelWon = false;
             isAnimatingWater = false;
             openTapBtn.disabled = false;
+            newBoardBtn.disabled = false;
+            moves = 0;
+            tapOpen = false;
+            $('next-btn').classList.add('hidden');
 
             applyRandomScenario();
 
@@ -661,7 +703,9 @@
             startPos = { r: pair.sr, c: pair.sc };
             endPos = { r: pair.er, c: pair.ec };
 
-            const path = generatePath();
+            let path = generatePath();
+            const usesWrap = p => p.some((q, i) => i && Math.abs(q.r - p[i-1].r) + Math.abs(q.c - p[i-1].c) > 1);
+            for (let t = 0; level > 1 && t < 40 && !usesWrap(path); t++) path = generatePath();
             const pathSet = new Set(path.map(p => `${p.r},${p.c}`));
 
             // Build board in solved orientation first
@@ -753,7 +797,10 @@
             statusBanner.textContent = '¡Cierra el circuito sin fugas para llevar el agua al fuego!';
 
             renderBoard();
-            if (autoFlow) evaluateWaterInstant(false);
+            const initial = computeWaterFlow();
+            if (initial.reachedEnd && initial.leaks.length === 0) return generateLevel();
+            updateHud();
+            setTap(autoFlow);
         }
 
         // ============================================================
@@ -1078,12 +1125,13 @@
 
             SoundEngine.playClick();
             cell.rotation = (cell.rotation + 1) % 4;
+            moves++;
+            updateHud();
 
-            if (autoFlow) {
+            if (autoFlow && tapOpen) {
                 evaluateWaterInstant(false);
             } else {
-                clearWater();
-                updateCellVisuals();
+                setTap(false);
             }
         }
 
@@ -1128,20 +1176,17 @@
 
                 const exits = getPipeExits(cell, entryDir);
                 for (const d of exits) {
-                    const nr = r + DIRS[d].r;
-                    const nc = c + DIRS[d].c;
-                    if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) {
-                        // Leak outside the board!
-                        leaks.push({ r, c, dir: d });
-                        continue;
-                    }
-                    const nextCell = board[nr][nc];
+                    const rawR = r + DIRS[d].r;
+                    const rawC = c + DIRS[d].c;
+                    const nr = (rawR + GRID_SIZE) % GRID_SIZE;
+                    const nc = (rawC + GRID_SIZE) % GRID_SIZE;
                     const nextEntry = OPPOSITE[d];
-                    if (canEnter(nextCell, nextEntry)) {
+                    if (canEnter(board[nr][nc], nextEntry)) {
                         queue.push({ r: nr, c: nc, entryDir: nextEntry });
                     } else {
-                        // Leak hitting a closed wall / mismatched neighbor!
-                        leaks.push({ r, c, dir: d });
+                        const wrapped = rawR !== nr || rawC !== nc;
+                        // Si cruza el portal, también se marca la pieza del lado opuesto
+                        leaks.push({ r, c, dir: d, far: wrapped ? { r: nr, c: nc, dir: nextEntry } : null });
                     }
                 }
             }
@@ -1150,7 +1195,7 @@
         }
 
         function applyLeaksToBoard(leaks) {
-            leaks.forEach(l => {
+            leaks.flatMap(l => l.far ? [l, l.far] : [l]).forEach(l => {
                 const cell = board[l.r][l.c];
                 if (!cell.leaks.includes(l.dir)) cell.leaks.push(l.dir);
             });
@@ -1158,6 +1203,7 @@
 
         function evaluateWaterInstant(playFeedback = true) {
             clearWater();
+            if (!tapOpen) { updateCellVisuals(); return; }
             const { reachedEnd, leaks, steps } = computeWaterFlow();
             steps.forEach(s => {
                 const cell = board[s.r][s.c];
@@ -1181,9 +1227,7 @@
         }
 
         function runAnimatedFlow() {
-            if (isLevelWon || isAnimatingWater) return;
             isAnimatingWater = true;
-            openTapBtn.disabled = true;
             clearWater();
             updateCellVisuals();
 
@@ -1202,13 +1246,11 @@
                     } else if (reachedEnd && leaks.length > 0) {
                         SoundEngine.playLeak();
                         statusBanner.textContent = `💦 ¡Fuga de agua! El agua llegó al fuego, pero hay ${leaks.length} borde${leaks.length > 1 ? 's' : ''} abierto${leaks.length > 1 ? 's' : ''}.`;
-                        openTapBtn.disabled = false;
-                    } else {
+                        } else {
                         SoundEngine.playLeak();
                         statusBanner.textContent = leaks.length > 0
                             ? `💦 ¡Fuga de agua! Cierra los ${leaks.length} puntos rojos.`
                             : '¡Oh! El agua no llegó al fuego.';
-                        openTapBtn.disabled = false;
                     }
                     return;
                 }
@@ -1246,30 +1288,104 @@
         function triggerVictory() {
             isLevelWon = true;
             openTapBtn.disabled = true;
+            newBoardBtn.disabled = true;
             updateCellVisuals();
             SoundEngine.playSizzle();
             setTimeout(() => SoundEngine.playVictory(), 180);
             spawnConfetti();
 
-            nextLevelNum.textContent = level + 1;
-            victoryOverlay.classList.remove('opacity-0');
-            victoryCard.classList.remove('scale-75');
-            victoryCard.classList.add('scale-100');
-            statusBanner.textContent = '🎉 ¡Circuito cerrado y fuego apagado! Siguiente nivel...';
+            const used = new Set(computeWaterFlow().steps
+                .filter(p => !['start', 'end'].includes(board[p.r][p.c].type))
+                .map(p => `${p.r},${p.c}`)).size;
+            const base = Math.max(0, 25 - moves);
+            const gained = base + used * 2;
+            totalScore += gained;
+            updateHud();
+            saveFame();
 
-            setTimeout(() => {
-                victoryOverlay.classList.add('opacity-0');
-                victoryCard.classList.remove('scale-100');
-                victoryCard.classList.add('scale-75');
-                level++;
-                generateLevel();
-            }, 2200);
+            const toast = $('score-toast');
+            toast.innerHTML = `<div class="text-xl font-bold text-slate-800">🎉 ¡Fuego apagado!</div>
+                <div>Movimientos (${moves}): +${base}</div>
+                <div>Piezas del circuito (${used} × 2): +${used * 2}</div>
+                <div class="text-lg font-bold text-amber-600">Nivel: ${gained} puntos</div>`;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2000);
+
+            statusBanner.textContent = '🎉 ¡Circuito cerrado! Pulsa «Siguiente nivel» cuando quieras.';
+            $('next-btn').classList.remove('hidden');
+        }
+
+        function setTap(open, animate = false) {
+            clearTimeout(flowTimer);
+            isAnimatingWater = false;
+            tapOpen = open;
+            $('tap-label').textContent = open ? 'Cerrar grifo' : 'Abrir grifo';
+            clearWater();
+            updateCellVisuals();
+            if (!open) statusBanner.textContent = 'Grifo cerrado. ¡Gira las piezas y ábrelo para comprobar!';
+            else if (animate) runAnimatedFlow();
+            else evaluateWaterInstant(false);
+        }
+
+        function updateHud() {
+            $('points-display').textContent = Math.max(0, 25 - moves);
+            $('total-display').textContent = totalScore;
+        }
+
+        function saveFame() {
+            fame = fame.filter(e => e.id !== runId);
+            fame.push({ id: runId, name: playerName, score: totalScore, level });
+            fame = fame.sort((a, b) => b.score - a.score).slice(0, 10);
+            try { localStorage.setItem('tuberiasFame', JSON.stringify(fame)); } catch (e) {}
+        }
+
+        function renderFame() {
+            const list = $('fame-list');
+            list.innerHTML = '';
+            if (!fame.length) list.textContent = 'Aún no hay marcas. ¡Completa un nivel para estrenar la lista!';
+            fame.forEach((e, i) => {
+                const li = document.createElement('li');
+                li.className = 'flex justify-between bg-amber-50 rounded-xl px-3 py-1 font-semibold';
+                const a = document.createElement('span');
+                const b = document.createElement('span');
+                a.textContent = `${['🥇','🥈','🥉'][i] || (i + 1) + '.'} ${e.name}`;
+                b.textContent = `${e.score} pts (nivel ${e.level})`;
+                li.append(a, b);
+                list.appendChild(li);
+            });
+        }
+
+        function showTab(help) {
+            $('panel-help').classList.toggle('hidden', !help);
+            $('panel-fame').classList.toggle('hidden', help);
+            $('tab-help').classList.toggle('bg-sky-100', help);
+            $('tab-fame').classList.toggle('bg-amber-100', !help);
         }
 
         // ============================================================
         // 10. EVENT LISTENERS & INIT
         // ============================================================
-        openTapBtn.addEventListener('click', runAnimatedFlow);
+        openTapBtn.addEventListener('click', () => {
+            if (isLevelWon) return;
+            SoundEngine.playClick();
+            setTap(!tapOpen, true);
+        });
+        $('next-btn').addEventListener('click', () => { level++; generateLevel(); });
+        $('menu-btn').addEventListener('click', () => { renderFame(); showTab(false); $('menu-overlay').classList.remove('hidden'); });
+        $('menu-close').addEventListener('click', () => $('menu-overlay').classList.add('hidden'));
+        $('menu-overlay').addEventListener('click', e => { if (e.target.id === 'menu-overlay') e.target.classList.add('hidden'); });
+        $('tab-fame').addEventListener('click', () => showTab(false));
+        $('tab-help').addEventListener('click', () => showTab(true));
+        $('player-name').addEventListener('change', e => {
+            playerName = e.target.value.trim() || 'Jugador';
+            if (totalScore) { saveFame(); renderFame(); }
+        });
+        $('new-game-btn').addEventListener('click', () => {
+            runId = Date.now(); level = 1; totalScore = 0;
+            $('menu-overlay').classList.add('hidden');
+            generateLevel();
+        });
         newBoardBtn.addEventListener('click', () => {
             SoundEngine.playClick();
             generateLevel();
@@ -1280,14 +1396,10 @@
         });
         autoFlowBtn.addEventListener('click', () => {
             autoFlow = !autoFlow;
-            autoFlowText.textContent = autoFlow ? 'ON' : 'OFF';
+            autoFlowText.textContent = autoFlow ? 'Encendido' : 'Apagado';
             autoFlowDot.className = `w-2.5 h-2.5 rounded-full inline-block ${autoFlow ? 'bg-emerald-400' : 'bg-slate-300'}`;
             SoundEngine.playClick();
-            if (autoFlow) evaluateWaterInstant(false);
-            else {
-                clearWater();
-                updateCellVisuals();
-            }
+            if (autoFlow && !isLevelWon) setTap(true);
         });
 
         window.onload = function () {
