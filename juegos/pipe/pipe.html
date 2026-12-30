@@ -214,11 +214,13 @@
         <!-- Header / HUD -->
         <header class="w-full flex flex-wrap items-center justify-between gap-2 bg-white/85 backdrop-blur-md px-4 py-2.5 rounded-3xl shadow-lg border-2 border-white">
             <div class="flex items-center gap-2.5">
-                <button id="menu-btn" class="btn-kawaii px-4 py-2 bg-gradient-to-b from-sky-400 to-blue-500 text-white">☰ Menú</button>
-                <div id="scenario-badge" class="text-xs font-semibold text-slate-500"></div>
+                <button id="menu-btn" class="btn-kawaii px-4 py-2 bg-gradient-to-b from-sky-400 to-blue-500 text-white">☰</button>
+
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2">     <div class="bg-white/90 border-2 border-white rounded-2xl px-3 py-1 text-sky-700 shadow-sm">🎯 Puntos: <span id="points-display">25</span></div>
+            <div class="bg-white/90 border-2 border-white rounded-2xl px-3 py-1 text-amber-700 shadow-sm">🏆 Total: <span id="total-display">0</span></div>
+       
                 <div class="bg-amber-100 border-2 border-amber-300 text-amber-800 px-3 py-1 rounded-2xl text-sm font-bold flex items-center gap-1.5 shadow-sm">
                     <span>⭐</span>
                     <span>Nivel <span id="level-display">1</span></span>
@@ -234,9 +236,8 @@
         </header>
 
         <div class="w-full flex justify-center gap-2 text-sm font-bold">
-            <div class="bg-white/90 border-2 border-white rounded-2xl px-3 py-1 text-sky-700 shadow-sm">🎯 Puntos del nivel: <span id="points-display">25</span></div>
-            <div class="bg-white/90 border-2 border-white rounded-2xl px-3 py-1 text-amber-700 shadow-sm">🏆 Total: <span id="total-display">0</span></div>
         </div>
+                <div id="scenario-badge" class="text-xs font-semibold text-slate-500"></div>
 
         <!-- Status Message Pill -->
         <div id="status-banner" class="px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border-2 border-white shadow-sm text-sm sm:text-base font-semibold text-slate-700 text-center transition-all duration-300">
@@ -267,17 +268,7 @@
             </button>
             </div>
 
-        <!-- Mini Legend -->
-        <div class="w-full max-w-[480px] bg-white/75 backdrop-blur-sm rounded-2xl px-3 py-2 border border-white/90 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-medium text-slate-600">
-            <span>🔄 Clic/Toque girar</span>
-            <span>🔒 Fija</span>
-            <span>┳ Forma T</span>
-            <span>➕ Cruce</span>
-            <span>🌉 Doble</span>
-            <span>⛔ Tapón</span>
-            <span>🌀 Bordes conectados</span>
-            <span class="text-rose-600 font-bold">💧 Borde rojo = Fuga</span>
-        </div>
+
     </div>
 
     <!-- Score toast -->
