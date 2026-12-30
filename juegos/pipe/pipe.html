@@ -119,7 +119,7 @@
 
         /* Fit board dynamically inside visible viewport height & width */
         #board-frame {
-            --board-max: min(92vw, 460px, calc(100dvh - 235px));
+            --board-max: min(92vw, 460px, calc(100dvh - 245px));
             width: var(--board-max);
             height: var(--board-max);
             max-width: 100%;
@@ -298,8 +298,10 @@
 
         <!-- Bottom section: Next Level & Controls -->
         <div class="w-full flex flex-col items-center gap-1.5">
-            <button id="next-btn" class="btn-kawaii hidden px-6 py-2 bg-gradient-to-b from-emerald-400 to-emerald-500 text-white text-sm sm:text-base">
-                Siguiente nivel ➡️
+            <button id="next-btn" class="btn-kawaii hidden px-5 py-2 bg-gradient-to-b from-emerald-400 to-emerald-500 text-white text-xs sm:text-sm leading-snug text-center max-w-[95vw]">
+                <span id="next-btn-summary">🎉 ¡Fuego apagado! +0 pts</span>
+                <span class="mx-1.5 opacity-80">•</span>
+                <span>Siguiente nivel ➡️</span>
             </button>
 
             <div class="w-full flex flex-nowrap items-center justify-center gap-2 sm:gap-3">
@@ -1346,9 +1348,10 @@
                 <div class="text-lg font-bold text-amber-600">Nivel: ${gained} puntos</div>`;
             toast.classList.remove('opacity-0');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2000);
+            toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 4000);
 
-            statusBanner.textContent = '🎉 ¡Circuito cerrado! Pulsa «Siguiente nivel» cuando quieras.';
+            statusBanner.textContent = `🎉 ¡Fuego apagado! Has obtenido ${gained} puntos.`;
+            $('next-btn-summary').textContent = `🔥 ¡Fuego apagado! +${gained} pts`;
             $('next-btn').classList.remove('hidden');
         }
 
