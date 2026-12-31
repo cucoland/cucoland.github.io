@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tuberías 3D · Cubo de desafíos</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, Arial, sans-serif;
+    background: linear-gradient(#d9f4ff, #83b6d2);
+    color: #183d58;
+    transition: background .6s;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    width: 100%;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  .topbar::-webkit-scrollbar { display: none; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 36px;
+    padding: 0 11px;
+    border: 2px solid #fff;
+    border-radius: 14px;
+    background: #ffffffe6;
+    color: #183d58;
+    font: 750 13px/1 system-ui, -apple-system, Arial, sans-serif;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(24, 61, 88, 0.12);
+  }
+  .chip-title {
+    font-size: 15px;
+    padding: 0 10px;
+  }
+  select.chip {
+    cursor: pointer;
+    outline: none;
+  }
+  button.chip {
+    cursor: pointer;
+    transition: transform .1s, opacity .2s;
+  }
+  button.chip:active:not(:disabled) {
+    transform: translateY(1px) scale(.98);
+  }
+  button.chip:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+  #tap { background: #e3f7ff; }
+  #surrender { background: #fff0e3; }
+  #new { background: #ffeaf3; }
+  #next { background: #dff9ee; }
+  #next[hidden] { display: none; }
+
+  #view {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    position: relative;
+    touch-action: none;
+    overflow: hidden;
+    cursor: grab;
+  }
+  #view:active { cursor: grabbing; }
+  #view canvas {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .decor {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .decor span {
+    position: absolute;
+    font-size: clamp(24px, 5vw, 52px);
+    animation: drift 5s ease-in-out infinite alternate;
+    filter: drop-shadow(0 5px 4px #2344);
+  }
+  @keyframes drift {
+    from { transform: translateY(12px) rotate(-8deg); }
+    to { transform: translateY(-18px) rotate(8deg); }
+  }
+  .statusbar {
+    flex-shrink: 0;
+    padding: 6px 12px 10px;
+    display: flex;
+    justify-content: center;
+    z-index: 10;
+  }
+  #status {
+    background: #ffffffe6;
+    border: 2px solid #fff;
+    border-radius: 14px;
+    padding: 7px 14px;
+    font-weight: 750;
+    font-size: clamp(12px, 2.8vw, 14px);
+    text-align: center;
+    max-width: 960px;
+    box-shadow: 0 2px 6px rgba(24, 61, 88, 0.12);
+  }
+  @media (min-width: 1120px) {
+    .topbar { justify-content: center; }
+  }
+  @media (max-width: 480px) {
+    .topbar { padding: 6px 8px; gap: 5px; }
+    .chip { height: 34px; padding: 0 9px; font-size: 12px; }
+    .statusbar { padding: 4px 8px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar" role="toolbar" aria-label="Marcadores y controles">
+    <span class="chip chip-title">💧3D</span>
+    <select id="theme" class="chip" aria-label="Tema"></select>
+    <span class="chip">⭐ <b id="level">1</b></span>
+    <span class="chip">🎯 <b id="points">25</b></span>
+    <span class="chip">🏆 <b id="total">0</b></span>
+    <span class="chip">🔒 <b id="locks">0</b></span>
+    <span class="chip">🧊 <b id="faces">4</b> caras</span>
+    <span class="chip">✳️ <b id="junctions">0</b> cruces</span>
+    <button id="tap" class="chip">🚰 Abrir grifo</button>
+    <button id="surrender" class="chip">🏳️ Rendirse</button>
+    <button id="new" class="chip">🎲 Nuevo tablero</button>
+    <button id="next" class="chip" hidden>➡️ Siguiente nivel</button>
+  </div>
+
+  <main id="view">
+    <div class="decor" id="decor"></div>
+    <div id="loading" style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-weight:bold;padding:16px">Cargando Three.js… Se necesita conexión a Internet.</div>
+  </main>
+
+  <div class="statusbar">
+    <div id="status" aria-live="polite">Conecta el grifo con el fuego a través de las caras del cubo.</div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/three.module.js';
+
+const $ = id => document.getElementById(id);
+const view = $('view');
+$('loading').remove();
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+view.appendChild(renderer.domElement);
+
+function resize() {
+  const w = view.clientWidth || 1;
+  const h = view.clientHeight || 1;
+  renderer.setSize(w, h);
+  const aspect = w / h;
+  camera.aspect = aspect;
+  // Ajusta la distancia de la cámara en pantallas estrechas/verticales para ver bien todo el cubo
+  const scale = aspect < 1 ? Math.min(1.85, 1.05 / aspect) : 1;
+  camera.position.set(9 * scale, 7 * scale, 12 * scale);
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+resize();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7496b7, 2.1));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(7, 10, 10);
+scene.add(sun);
+
+const root = new THREE.Group();
+scene.add(root);
+root.rotation.set(-.35, -.52, 0);
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const frames = [
+  { n: V(0, 0, 1), u: V(1, 0, 0), up: V(0, 1, 0) },
+  { n: V(1, 0, 0), u: V(0, 0, -1), up: V(0, 1, 0) },
+  { n: V(0, 0, -1), u: V(-1, 0, 0), up: V(0, 1, 0) },
+  { n: V(-1, 0, 0), u: V(0, 0, 1), up: V(0, 1, 0) },
+  { n: V(0, 1, 0), u: V(1, 0, 0), up: V(0, 0, -1) },
+  { n: V(0, -1, 0), u: V(1, 0, 0), up: V(0, 0, 1) }
+];
+const S = 6, step = 1.5, OP = [2, 3, 0, 1];
+const dirs = f => [f.up, f.u, f.up.clone().negate(), f.u.clone().negate()];
+const idx = (f, r, c) => f * 16 + r * 4 + c;
+const loc = i => ({ f: Math.floor(i / 16), r: Math.floor(i % 16 / 4), c: i % 4 });
+const rand = n => Math.floor(Math.random() * n);
+function shuffle(a) {
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = rand(k + 1);
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+
+function neighbor(i, d) {
+  const { f, r, c } = loc(i);
+  const rr = r + [-1, 0, 1, 0][d];
+  const cc = c + [0, 1, 0, -1][d];
+  if (rr >= 0 && rr < 4 && cc >= 0 && cc < 4) return { i: idx(f, rr, cc), entry: OP[d] };
+  const F = frames[f];
+  const nf = frames.findIndex(g => g.n.equals(dirs(F)[d]));
+  const G = frames[nf];
+  const entry = dirs(G).findIndex(x => x.equals(F.n));
+  const edge = F.u.clone().multiplyScalar((c - 1.5) * step).addScaledVector(F.up, (1.5 - r) * step);
+  let nr = THREE.MathUtils.clamp(Math.round(1.5 - edge.dot(G.up) / step), 0, 3);
+  let nc = THREE.MathUtils.clamp(Math.round(1.5 + edge.dot(G.u) / step), 0, 3);
+  if (entry === 0) nr = 0;
+  if (entry === 2) nr = 3;
+  if (entry === 1) nc = 3;
+  if (entry === 3) nc = 0;
+  return { i: idx(nf, nr, nc), entry };
+}
+
+const graph = Array.from({ length: 96 }, (_, i) => [0, 1, 2, 3].map(d => neighbor(i, d)));
+const dirTo = (a, b) => graph[a].findIndex(n => n.i === b);
+const countBits = n => { let k = 0; while (n) { n &= n - 1; k++; } return k; };
+
+function pathFourFaces(s, e) {
+  for (let attempt = 0; attempt < 130; attempt++) {
+    let visits = 0;
+    const used = new Set([s]), path = [s], limit = 23 + rand(15);
+    function dfs(i, mask) {
+      if (++visits > 13000) return false;
+      if (i === e) return path.length >= 10 && countBits(mask) >= 4;
+      if (path.length >= limit) return false;
+      for (const j of shuffle([0, 1, 2, 3]).map(d => graph[i][d].i)) {
+        if (used.has(j)) continue;
+        if (j === e && countBits(mask | (1 << loc(j).f)) < 4) continue;
+        const adjacent = graph[j].filter(n => used.has(n.i));
+        if (adjacent.length !== 1 || adjacent[0].i !== i) continue;
+        used.add(j);
+        path.push(j);
+        if (dfs(j, mask | (1 << loc(j).f))) return true;
+        path.pop();
+        used.delete(j);
+      }
+      return false;
+    }
+    if (dfs(s, 1 << loc(s).f)) return path;
+  }
+  return null;
+}
+
+const THEMES = [
+  ['Montaña', '#d8f4ff', '#709ca2', 0x6baec8, 0xd9edf3, '☁️', '🏔️', '🌲', '🦅'],
+  ['Polar', '#e6faff', '#a8c6e4', 0x9bc6e6, 0xe5f8ff, '❄️', '🧊', '🐧', '🌨️'],
+  ['Granja', '#d9f7dc', '#83b875', 0x63b67d, 0xdceec9, '🌻', '🌾', '🐝', '🐄'],
+  ['Desierto', '#fff1b5', '#d6a066', 0xd29a59, 0xf5dfb6, '☀️', '🌵', '🐪', '🏜️'],
+  ['Isla', '#b8f9ff', '#328fc2', 0x39b8ae, 0xc5f4e9, '🌴', '🌊', '🐠', '🐚'],
+  ['Ciudad', '#e2eaf3', '#758da7', 0x7e91b5, 0xd8dfeb, '🏙️', '🚕', '🚦', '🏢'],
+  ['Sótano', '#c8bdb0', '#655b59', 0xb18c82, 0xc7b5a5, '💡', '🧱', '🕸️', '📦'],
+  ['Alcantarillas', '#a9c2ae', '#334f48', 0x698e7a, 0xa4b7a2, '🫧', '💧', '🐀', '🍃']
+];
+THEMES.forEach((t, i) => {
+  const o = document.createElement('option');
+  o.value = i;
+  o.textContent = t[0];
+  $('theme').appendChild(o);
+});
+let themeIndex = 0, usedThemes = new Set();
+
+const material = (c, metal = .15, rough = .35, em = 0) => new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough, emissive: em, emissiveIntensity: .22 });
+const tileMat = material(0xe4f5ff), pipeMat = material(0x5db5d2, .62, .25), lockMat = material(0x9caebc), wetMat = material(0x13c9ff, .25, .2, 0x007bbf), leakMat = material(0xff5575, .2, .3, 0xaa0018), sourceMat = material(0x45d99c), fireMat = material(0xff9a23), gold = material(0xfbd16b, .7, .22), red = material(0xe52836, .4, .24);
+const core = new THREE.Mesh(new THREE.BoxGeometry(S, S, S), new THREE.MeshStandardMaterial({ color: 0x95bacc, transparent: true, opacity: .52 }));
+root.add(core);
+root.add(new THREE.LineSegments(new THREE.EdgesGeometry(core.geometry), new THREE.LineBasicMaterial({ color: 0xffffff })));
+
+const faces = frames.map(F => {
+  const g = new THREE.Group();
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.u, F.up, F.n));
+  g.position.copy(F.n).multiplyScalar(3.055);
+  root.add(g);
+  return g;
+});
+
+const cylinder = new THREE.CylinderGeometry(.235, .235, step * .52, 12);
+const sphere = new THREE.SphereGeometry(.24, 14, 10);
+const plate = new THREE.BoxGeometry(step * .96, step * .96, .09);
+const flameGeo = new THREE.ConeGeometry(.24, .8, 12);
+const flameMats = [
+  new THREE.MeshBasicMaterial({ color: 0xff4412, transparent: true, opacity: .85, depthWrite: false }),
+  new THREE.MeshBasicMaterial({ color: 0xffa622, transparent: true, opacity: .9, depthWrite: false }),
+  new THREE.MeshBasicMaterial({ color: 0xfff1a0, transparent: true, opacity: .94, depthWrite: false })
+];
+const handleShape = new THREE.Shape();
+for (let k = 0; k <= 80; k++) {
+  const a = k * Math.PI / 40, r = .34 + .052 * Math.cos(a * 8) + .012 * Math.sin(a * 13);
+  if (k === 0) handleShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  else handleShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+}
+const handleGeo = new THREE.ExtrudeGeometry(handleShape, { depth: .1, bevelEnabled: true, bevelThickness: .03, bevelSize: .02, bevelSegments: 2 });
+const decorGeo = new THREE.BoxGeometry(.6, .025, .012);
+const shared = [cylinder, sphere, plate, flameGeo, handleGeo, decorGeo];
+
+let cells = [], solvedRotations = [], start, end, solution = [], level = 1, moves = 0, total = 0, tap = false, won = false, surrendered = false, pickables = [], flames = [], junctionCount = 0;
+const elbows = new THREE.Group();
+root.add(elbows);
+
+function mesh(geo, mat, parent, x = 0, y = 0, z = 0) {
+  const o = new THREE.Mesh(geo, mat);
+  o.position.set(x, y, z);
+  parent.add(o);
+  return o;
+}
+
+function applyTheme(i) {
+  themeIndex = i;
+  usedThemes.add(i);
+  const t = THEMES[i];
+  document.body.style.background = `linear-gradient(165deg,${t[1]},${t[2]})`;
+  pipeMat.color.setHex(t[3]);
+  tileMat.color.setHex(t[4]);
+  core.material.color.setHex(t[4]);
+  $('theme').value = i;
+  const box = $('decor');
+  box.replaceChildren();
+  t.slice(5).forEach((emoji, k) => {
+    const el = document.createElement('span');
+    el.textContent = emoji;
+    el.style.left = [5, 82, 10, 86][k] + '%';
+    el.style.top = [12, 16, 75, 75][k] + '%';
+    el.style.animationDelay = -k * .9 + 's';
+    box.appendChild(el);
+  });
+}
+
+function chooseTheme() {
+  if (usedThemes.size === THEMES.length) {
+    usedThemes.clear();
+    usedThemes.add(themeIndex);
+  }
+  const a = THEMES.map((_, i) => i).filter(i => !usedThemes.has(i));
+  applyTheme(a[rand(a.length)]);
+}
+
+function openings(c) {
+  if (c.type === 'start') return [c.dir];
+  if (c.type === 'end') return [0, 1, 2, 3];
+  if (c.type === 'straight') return c.rot % 2 ? [1, 3] : [0, 2];
+  if (c.type === 'corner') return [c.rot, (c.rot + 1) % 4];
+  if (c.type === 'tee') return [0, 1, 2, 3].filter(d => d !== (c.rot + 2) % 4);
+  if (c.type === 'cross' || c.type === 'double') return [0, 1, 2, 3];
+  return [c.rot];
+}
+
+function exits(c, entry) {
+  if (c.type === 'start') return [c.dir];
+  if (c.type === 'end' || c.type === 'cap') return [];
+  if (c.type === 'double') return [OP[entry]];
+  return openings(c).filter(d => d !== entry);
+}
+
+function flow() {
+  const seen = new Set(), queue = [[start, -1]], wet = new Set(), leaks = new Set();
+  let reached = false;
+  for (let h = 0; h < queue.length; h++) {
+    const [i, entry] = queue[h], key = i + ':' + entry;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    wet.add(i);
+    if (i === end) { reached = true; continue; }
+    for (const d of exits(cells[i], entry)) {
+      const n = graph[i][d];
+      if (n.i !== start && (n.i === end || openings(cells[n.i]).includes(n.entry))) queue.push([n.i, n.entry]);
+      else leaks.add(i + ':' + d);
+    }
+  }
+  return { wet, leaks, reached };
+}
+
+function clearScene() {
+  for (const g of faces) {
+    for (const child of [...g.children]) {
+      g.remove(child);
+      child.traverse(o => { if (o.geometry && !shared.includes(o.geometry)) o.geometry.dispose(); });
+    }
+  }
+  for (const o of [...elbows.children]) {
+    elbows.remove(o);
+    o.geometry.dispose();
+  }
+  pickables = [];
+  flames = [];
+}
+
+function center(i) {
+  const { f, r, c } = loc(i), F = frames[f];
+  return F.n.clone().multiplyScalar(3.235).addScaledVector(F.u, (c - 1.5) * step).addScaledVector(F.up, (1.5 - r) * step);
+}
+
+function firePort(i, d) {
+  const n = graph[i][d];
+  return cells[i].wet && cells[n.i].wet && openings(cells[n.i]).includes(n.entry);
+}
+
+function render() {
+  clearScene();
+  for (let i = 0; i < 96; i++) {
+    const { f, r, c } = loc(i), cell = cells[i], g = new THREE.Group();
+    g.position.set((c - 1.5) * step, (1.5 - r) * step, 0);
+    faces[f].add(g);
+    const base = mesh(plate, cell.locked ? lockMat : tileMat, g, 0, 0, .045);
+    base.userData.i = i;
+    pickables.push(base);
+    for (let k = 0; k < 2; k++) mesh(decorGeo, pipeMat, g, 0, (k - .5) * .65, .103).scale.set(.9, .6, .2);
+    const p = new THREE.Group();
+    p.position.z = .18;
+    g.add(p);
+    const color = cell.leak ? leakMat : cell.wet ? wetMat : cell.type === 'start' ? sourceMat : cell.type === 'end' ? fireMat : pipeMat;
+    const arms = cell.type === 'end' ? [0, 1, 2, 3].filter(d => firePort(i, d)) : openings(cell);
+    for (const d of arms) {
+      const a = d * Math.PI / 2, o = mesh(cylinder, color, p, Math.sin(a) * step * .26, Math.cos(a) * step * .26);
+      o.rotation.z = -a;
+      o.userData.i = i;
+      pickables.push(o);
+      if (cell.type === 'end') {
+        const tip = mesh(sphere, color, p, Math.sin(a) * step * .52, Math.cos(a) * step * .52);
+        tip.userData.i = i;
+        pickables.push(tip);
+      }
+    }
+    const hub = mesh(sphere, color, p);
+    hub.userData.i = i;
+    pickables.push(hub);
+    if (cell.type === 'end') {
+      for (let d = 0; d < 4; d++) {
+        if (!firePort(i, d)) {
+          const a = d * Math.PI / 2, o = mesh(sphere, gold, p, Math.sin(a) * .34, Math.cos(a) * .34);
+          o.scale.setScalar(.9);
+          o.userData.i = i;
+          pickables.push(o);
+        }
+      }
+    }
+    if (cell.type === 'start' || cell.type === 'end') {
+      const ring = mesh(new THREE.TorusGeometry(.34, .075, 8, 24), gold, p, 0, 0, .22);
+      ring.userData.i = i;
+      pickables.push(ring);
+      if (cell.type === 'start') {
+        const handle = mesh(handleGeo, red, p, 0, 0, .43);
+        handle.userData.i = i;
+        pickables.push(handle);
+        mesh(sphere, gold, p, 0, 0, .56).scale.setScalar(.43);
+      } else if (!won && !surrendered) {
+        const parts = [];
+        for (let k = 0; k < 8; k++) {
+          const flame = mesh(flameGeo, flameMats[k % 3], p, (k % 3 - 1) * .15, (Math.floor(k / 3) - 1) * .12, .55 + (k % 3) * .13);
+          flame.rotation.x = Math.PI / 2;
+          flame.scale.setScalar(.7 + (k % 3) * .15);
+          parts.push(flame);
+        }
+        const glow = new THREE.PointLight(0xff8b28, 2.5, 3);
+        glow.position.set(0, 0, .7);
+        p.add(glow);
+        flames.push({ parts, glow });
+      }
+    }
+    if (cell.locked) {
+      const lock = mesh(sphere, gold, g, .38, .38, .22);
+      lock.scale.setScalar(.5);
+      lock.userData.i = i;
+      pickables.push(lock);
+    }
+  }
+  for (let i = 0; i < 96; i++) {
+    const { f, r, c } = loc(i), F = frames[f];
+    for (let d = 0; d < 4; d++) {
+      if ((d === 0 && r !== 0) || (d === 1 && c !== 3) || (d === 2 && r !== 3) || (d === 3 && c !== 0) || !openings(cells[i]).includes(d)) continue;
+      const n = graph[i][d], j = n.i;
+      if (j <= i || loc(j).f === f || !openings(cells[j]).includes(n.entry)) continue;
+      if ((i === end || j === end) && !(cells[i].wet && cells[j].wet)) continue;
+      const G = frames[loc(j).f];
+      const a = center(i).addScaledVector(dirs(F)[d], step * .47);
+      const b = center(j).addScaledVector(dirs(G)[n.entry], step * .47);
+      const mid = a.clone().add(b).multiplyScalar(.5).addScaledVector(F.n.clone().add(G.n).normalize(), .19);
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, mid, b]), 14, .22, 10), cells[i].wet && cells[j].wet ? wetMat : pipeMat, elbows);
+    }
+  }
+}
+
+function updateHud() {
+  $('level').textContent = level;
+  $('points').textContent = Math.max(0, 25 - moves);
+  $('total').textContent = total;
+  $('faces').textContent = new Set(solution.map(i => loc(i).f)).size;
+  $('junctions').textContent = junctionCount;
+}
+
+function evaluate() {
+  cells.forEach(c => { c.wet = false; c.leak = false; });
+  if (!tap) { render(); return; }
+  const f = flow();
+  f.wet.forEach(i => cells[i].wet = true);
+  f.leaks.forEach(s => cells[Number(s.split(':')[0])].leak = true);
+  if (surrendered) {
+    $('status').textContent = '🏳️ Solución básica mostrada. Pulsa «Nuevo tablero» para volver a intentarlo en el nivel ' + level + '.';
+  } else if (f.reached && !f.leaks.size && !won) {
+    won = true;
+    const gained = Math.max(0, 25 - moves) + Math.max(0, f.wet.size - 2) * 2;
+    total += gained;
+    $('status').textContent = '🎉 ¡Fuego apagado! +' + gained + ' puntos.';
+    $('next').hidden = false;
+    $('tap').disabled = true;
+    $('surrender').disabled = true;
+    $('new').disabled = true;
+    updateHud();
+  } else {
+    $('status').textContent = f.leaks.size ? '💦 ' + f.leaks.size + ' fugas. Revisa las piezas rojas.' : '💧 El agua circula. Continúa hasta el fuego.';
+  }
+  render();
+}
+
+function potentialExits(c, entry) {
+  if (c.type === 'start') return [c.dir];
+  if (c.type === 'end' || c.type === 'cap') return [];
+  if (c.type === 'straight' || c.type === 'double') return [OP[entry]];
+  if (c.type === 'corner') return [0, 1, 2, 3].filter(d => d !== entry && d !== OP[entry]);
+  return [0, 1, 2, 3].filter(d => d !== entry);
+}
+
+function findTooShortFaceRoute() {
+  const queue = [{ i: start, entry: -1, mask: 1 << loc(start).f, path: [start] }], seen = new Set();
+  for (let h = 0; h < queue.length; h++) {
+    const q = queue[h], key = q.i + ':' + q.entry + ':' + q.mask;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (q.i === end) return q.path;
+    for (const d of potentialExits(cells[q.i], q.entry)) {
+      const n = graph[q.i][d], j = n.i, mask = q.mask | (1 << loc(j).f);
+      if (countBits(mask) >= 4 || j === start) continue;
+      if (j !== end && !potentialExits(cells[j], n.entry).length) continue;
+      queue.push({ i: j, entry: n.entry, mask, path: [...q.path, j] });
+    }
+  }
+  return null;
+}
+
+function eliminateShortcuts(onPath, branchCells) {
+  let route;
+  for (let tries = 0; tries < 96 && (route = findTooShortFaceRoute()); tries++) {
+    const removable = route.filter(i => !onPath.has(i) && !branchCells.has(i) && cells[i].type !== 'cap');
+    if (!removable.length) return false;
+    const i = removable[rand(removable.length)];
+    cells[i].type = 'cap';
+    cells[i].rot = rand(4);
+  }
+  return !findTooShortFaceRoute();
+}
+
+function buildBoard(path) {
+  solution = path;
+  const onPath = new Set(path);
+  const decoys = ['straight', 'corner', 'straight', 'corner', 'tee', 'cross', 'double', 'cap'];
+  cells = Array.from({ length: 96 }, (_, i) => ({
+    type: onPath.has(i) ? 'cap' : decoys[rand(decoys.length)],
+    rot: rand(4),
+    locked: false,
+    wet: false,
+    leak: false
+  }));
+  cells[start].type = 'start';
+  cells[start].dir = dirTo(start, path[1]);
+  cells[start].locked = false;
+  cells[end].type = 'end';
+  cells[end].locked = false;
+  for (let k = 1; k < path.length - 1; k++) {
+    const i = path[k], a = dirTo(i, path[k - 1]), b = dirTo(i, path[k + 1]);
+    cells[i].locked = false;
+    if (OP[a] === b) {
+      cells[i].type = 'straight';
+      cells[i].rot = a % 2;
+    } else {
+      cells[i].type = 'corner';
+      cells[i].rot = [0, 1, 2, 3].find(x => (x === a && (x + 1) % 4 === b) || (x === b && (x + 1) % 4 === a));
+    }
+  }
+  const candidates = shuffle(path.slice(2, -2).filter(i => cells[i].type === 'straight').map(i => {
+    const sides = [0, 1, 2, 3].filter(d => !openings(cells[i]).includes(d) && !onPath.has(graph[i][d].i));
+    return { i, sides };
+  }).filter(x => x.sides.length));
+  junctionCount = 0;
+  const branchCells = new Set();
+  for (const { i, sides } of candidates) {
+    if (junctionCount >= Math.max(1, Math.min(3, Math.floor(level / 2) + 1))) break;
+    const free = sides.filter(d => !branchCells.has(graph[i][d].i));
+    if (!free.length) continue;
+    const selected = free.length === 2 && Math.random() < .5 ? free : [free[rand(free.length)]];
+    if (selected.length === 2) {
+      cells[i].type = 'cross';
+    } else {
+      const mainDirs = openings(cells[i]);
+      const closed = [0, 1, 2, 3].find(d => !mainDirs.includes(d) && d !== selected[0]);
+      cells[i].type = 'tee';
+      cells[i].rot = (closed + 2) % 4;
+    }
+    for (const d of selected) {
+      const n = graph[i][d], j = n.i;
+      cells[j].type = 'cap';
+      cells[j].rot = n.entry;
+      cells[j].locked = false;
+      branchCells.add(j);
+    }
+    junctionCount++;
+  }
+  if (!eliminateShortcuts(onPath, branchCells)) throw Error('No se pudieron eliminar todos los atajos');
+  solvedRotations = cells.map(c => c.rot);
+  const solvedFlow = flow();
+  if (!solvedFlow.reached || solvedFlow.leaks.size) throw Error('Circuito generado sin solución limpia');
+  const candidatesToLock = shuffle(Array.from({ length: 96 }, (_, i) => i).filter(i => i !== start && i !== end));
+  const lockCount = Math.min(Math.max(0, level - 1), 50);
+  for (const i of candidatesToLock.slice(0, lockCount)) cells[i].locked = true;
+  for (let k = 1; k < path.length - 1; k++) {
+    const c = cells[path[k]];
+    if (!c.locked && (c.type === 'corner' || c.type === 'straight' || c.type === 'tee')) c.rot = (c.rot + rand(4)) % 4;
+  }
+  $('locks').textContent = cells.filter(c => c.locked).length;
+  updateHud();
+  render();
+}
+
+function newLevel() {
+  won = false;
+  surrendered = false;
+  tap = false;
+  moves = 0;
+  $('tap').textContent = '🚰 Abrir grifo';
+  $('tap').disabled = false;
+  $('surrender').disabled = false;
+  $('new').disabled = false;
+  $('next').hidden = true;
+  chooseTheme();
+  let path = null;
+  for (let k = 0; k < 75 && !path; k++) {
+    start = idx(0, rand(4), rand(4));
+    end = idx(2, rand(4), rand(4));
+    path = pathFourFaces(start, end);
+  }
+  if (!path) {
+    $('status').textContent = 'No se ha podido generar el circuito. Pulsa Nuevo tablero.';
+    return;
+  }
+  buildBoard(path);
+  $('status').textContent = '🧩 Busca la ruta entre las caras. Arrastra para girar el cubo y toca las piezas libres para rotarlas.';
+}
+
+const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
+function pick(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(pointer, camera);
+  const hits = ray.intersectObjects(pickables, false);
+  return hits.length ? hits[0].object.userData.i : null;
+}
+
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, moved: false };
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.hypot(e.clientX - drag.ox, e.clientY - drag.oy) > 7) drag.moved = true;
+  if (drag.moved) {
+    root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), dx * .008));
+    root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), dy * .008));
+  }
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const moved = drag.moved;
+  drag = null;
+  if (moved || won || surrendered) return;
+  const i = pick(e);
+  if (i === null) return;
+  const c = cells[i];
+  if (c.locked) { $('status').textContent = '🔒 Pieza bloqueada.'; return; }
+  if (c.type === 'start' || c.type === 'end') return;
+  c.rot = (c.rot + 1) % 4;
+  moves++;
+  updateHud();
+  evaluate();
+});
+renderer.domElement.addEventListener('pointercancel', () => drag = null);
+
+$('tap').onclick = () => {
+  tap = !tap;
+  $('tap').textContent = tap ? '🚰 Cerrar grifo' : '🚰 Abrir grifo';
+  evaluate();
+};
+$('surrender').onclick = () => {
+  if (won || surrendered) return;
+  surrendered = true;
+  tap = true;
+  cells.forEach((c, i) => { c.rot = solvedRotations[i]; });
+  $('tap').textContent = '🚰 Cerrar grifo';
+  $('tap').disabled = true;
+  $('surrender').disabled = true;
+  $('next').hidden = true;
+  $('new').disabled = false;
+  evaluate();
+};
+$('new').onclick = newLevel;
+$('next').onclick = () => { level++; newLevel(); };
+$('theme').onchange = e => { applyTheme(Number(e.target.value)); render(); };
+
+newLevel();
+
+function animate(t = 0) {
+  requestAnimationFrame(animate);
+  for (const fire of flames) {
+    fire.parts.forEach((p, k) => {
+      p.scale.y = .7 + .19 * Math.sin(t * .009 + k * 1.7);
+      p.rotation.z = .12 * Math.sin(t * .006 + k);
+    });
+    fire.glow.intensity = 2.2 + .5 * Math.sin(t * .012);
+  }
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
