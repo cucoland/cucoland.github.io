@@ -1,0 +1,151 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pipe 3D · Cubo de tuberías</title><style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 45% 15%,#e5f9ff,#a6d7f0 65%,#7eacd5);color:#18456c;font-family:system-ui,Arial,sans-serif}header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;max-width:1000px;margin:auto;padding:12px 16px}h1{font-size:clamp(19px,3.4vw,27px);margin:0}.stats{display:flex;gap:6px;flex-wrap:wrap}.stat{padding:7px 10px;border:2px solid white;border-radius:16px;background:#ffffffc9;font-weight:800}#viewport{height:clamp(340px,66dvh,720px);width:100%;position:relative;touch-action:none;cursor:grab}#viewport:active{cursor:grabbing}#viewport canvas{display:block}#loading{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-weight:800;padding:20px;pointer-events:none}.controls{max-width:1000px;margin:auto;padding:10px 15px 22px;display:flex;flex-direction:column;align-items:center;gap:11px;text-align:center}.row{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}button{border:2px solid white;border-radius:18px;background:linear-gradient(#5ccafa,#168ed4);color:white;font-weight:800;padding:11px 15px;box-shadow:0 4px 0 #1472a7;cursor:pointer}button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid #e43d88}.pink{background:linear-gradient(#ffa5cc,#e75a9c);box-shadow:0 4px 0 #af4c78}.green{background:linear-gradient(#6cdeb0,#1aa87a);box-shadow:0 4px 0 #13815e}#message{border:2px solid white;border-radius:18px;background:#ffffffda;padding:10px 15px;font-weight:750;max-width:760px}#help{font-size:13px;line-height:1.5;max-width:780px}#next[hidden]{display:none}@media(max-width:480px){#viewport{height:54dvh;min-height:330px}button{padding:9px 12px}}
+#environmentBar{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;padding:4px 12px;font-weight:800}#environment{font:inherit;border:2px solid white;border-radius:14px;padding:7px 12px;background:#ffffffdc;color:#16466a;max-width:100%}#environmentTitle{font-weight:850;font-size:14px}.scenery{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}.scenery span{position:absolute;display:block;filter:drop-shadow(0 5px 5px #1235);animation:sceneryFloat var(--duration,6s) ease-in-out infinite alternate;animation-delay:var(--delay,0s);font-size:var(--size,32px);opacity:.8}.scenery span.drift{animation:sceneryDrift var(--duration,12s) linear infinite}@keyframes sceneryFloat{from{transform:translate3d(-8px,8px,0) rotate(-8deg)}to{transform:translate3d(12px,-20px,0) rotate(9deg)}}@keyframes sceneryDrift{from{transform:translate3d(-60px,8px,0)}to{transform:translate3d(90px,-16px,0)}}#viewport canvas{position:relative;z-index:1}body{transition:background 1s ease} </style></head><body><header><h1>💧3D</h1><div class="stats"><div id="environmentBar"><select id="environment" aria-label="Seleccionar entorno"><option value="mountain">🏔️ Montaña</option><option value="polar">❄️ Polar</option><option value="farm">🌾 Granja</option><option value="desert">🏜️ Desierto</option><option value="island">🏝️ Isla</option><option value="city">🏙️ Ciudad</option><option value="basement">🧱 Sótano</option><option value="sewer">🕳️ Alcantarillas</option></select></div><span id="environmentTitle"></span><span class="stat">⭐ Nivel <b id="level">1</b></span><span class="stat">🎯 <b id="points">25</b></span><span class="stat">🏆 <b id="total">0</b></span><span class="stat">🔒 <b id="locks">0</b></span></div></header><main><div id="viewport"><div class="scenery" id="scenery" aria-hidden="true"></div><div id="loading">Cargando escenario 3D…<br>El archivo contiene el juego completo; Three.js se carga por Internet.</div></div><section class="controls"><div id="message" aria-live="polite">Gira el cubo y conecta las tuberías entre sus caras.</div><div class="row"><button id="tap">🚰 Abrir grifo</button><button id="new" class="pink">🎲 Nuevo tablero</button><button id="next" class="green" hidden>➡️ Siguiente nivel</button></div><div class="row"><button id="left">↶ Izquierda</button><button id="up">↑ Arriba</button><button id="down">↓ Abajo</button><button id="right">Derecha ↷</button><button id="reset">🎥 Centrar vista</button></div></section></main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const $=s=>document.getElementById(s),view=$('viewport');$('loading').remove();
+const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(39,1,.1,100);camera.position.set(9,7,12);camera.lookAt(0,0,0);const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0,0);view.appendChild(renderer.domElement);function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();scene.add(new THREE.HemisphereLight(0xffffff,0x6a9cc5,2.1));const light=new THREE.DirectionalLight(0xffffff,2.7);light.position.set(5,9,12);scene.add(light);const back=new THREE.DirectionalLight(0x70baff,1.1);back.position.set(-8,-3,-5);scene.add(back);
+const root=new THREE.Group();scene.add(root);root.rotation.set(-.35,-.52,0);const S=6,step=S/4,half=S/2,OP=[2,3,0,1];const v=(x,y,z)=>new THREE.Vector3(x,y,z),frames=[{n:v(0,0,1),u:v(1,0,0),up:v(0,1,0)},{n:v(1,0,0),u:v(0,0,-1),up:v(0,1,0)},{n:v(0,0,-1),u:v(-1,0,0),up:v(0,1,0)},{n:v(-1,0,0),u:v(0,0,1),up:v(0,1,0)},{n:v(0,1,0),u:v(1,0,0),up:v(0,0,-1)},{n:v(0,-1,0),u:v(1,0,0),up:v(0,0,1)}];const directions=f=>[f.up,f.u,f.up.clone().negate(),f.u.clone().negate()];const idx=(f,r,c)=>f*16+r*4+c,loc=i=>({f:Math.floor(i/16),r:Math.floor(i%16/4),c:i%4});function neighbor(i,d){const {f,r,c}=loc(i),rr=r+[-1,0,1,0][d],cc=c+[0,1,0,-1][d];if(rr>=0&&rr<4&&cc>=0&&cc<4)return {i:idx(f,rr,cc),entry:OP[d]};const F=frames[f],nf=frames.findIndex(G=>G.n.equals(directions(F)[d])),G=frames[nf];const entry=directions(G).findIndex(x=>x.equals(F.n));const edgePoint=F.u.clone().multiplyScalar((c-1.5)*step).addScaledVector(F.up,(1.5-r)*step);let nr=THREE.MathUtils.clamp(Math.round(1.5-edgePoint.dot(G.up)/step),0,3),nc=THREE.MathUtils.clamp(Math.round(1.5+edgePoint.dot(G.u)/step),0,3);if(entry===0)nr=0;if(entry===2)nr=3;if(entry===1)nc=3;if(entry===3)nc=0;return {i:idx(nf,nr,nc),entry};}const graph=Array.from({length:96},(_,i)=>[0,1,2,3].map(d=>neighbor(i,d)));const rand=n=>Math.floor(Math.random()*n),shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=rand(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};const dirTo=(a,b)=>graph[a].findIndex(x=>x.i===b);function findPath(s,e){const prev=Array(96).fill(-1),q=[s];prev[s]=s;for(let h=0;h<q.length;h++){const i=q[h];if(i===e)break;for(const d of shuffle([0,1,2,3])){const j=graph[i][d].i;if(prev[j]<0){prev[j]=i;q.push(j);}}}if(prev[e]<0)throw Error('No hay camino');let p=[e];while(p[0]!==s)p.unshift(prev[p[0]]);return p;}
+let cells=[],start,end,level=1,total=0,moves=0,tap=false,won=false,tiles=[],pickables=[],flames=[];function openings(c){if(c.type==='start')return [c.dir];if(c.type==='end')return [0,1,2,3];if(c.type==='straight')return c.rot%2?[1,3]:[0,2];if(c.type==='corner')return [c.rot,(c.rot+1)%4];if(c.type==='tee')return [0,1,2,3].filter(x=>x!==(c.rot+2)%4);if(c.type==='cross'||c.type==='double')return [0,1,2,3];return [c.rot];}function exits(c,entry){if(c.type==='end'||c.type==='cap')return [];if(c.type==='start')return [c.dir];if(c.type==='double')return [OP[entry]];return openings(c).filter(d=>d!==entry);}function flow(){const seen=new Set(),q=[[start,-1]],wet=new Set(),leaks=new Set();let reached=false;for(let h=0;h<q.length;h++){const [i,entry]=q[h],key=i+':'+entry;if(seen.has(key))continue;seen.add(key);wet.add(i);if(i===end){reached=true;continue;}for(const d of exits(cells[i],entry)){const n=graph[i][d];if(n.i!==start&&(n.i===end||openings(cells[n.i]).includes(n.entry)))q.push([n.i,n.entry]);else leaks.add(i+':'+d);}}return {wet,leaks,reached};}
+const mat=(color,metalness=.13,roughness=.29,emissive=0)=>new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:.22});const tileMat=mat(0xe6f9ff),lockedMat=mat(0x91a8ba),pipeMat=mat(0x5cb9d6,.65,.22),waterMat=mat(0x16c9ff,.25,.17,0x007bbf),leakMat=mat(0xff5575,.1,.25,0xa80025),sourceMat=mat(0x40db95,.35,.2,0x158754),targetMat=mat(0xffa32c,.3,.2,0xc95c00),goldMat=mat(0xffdf77,.5,.24);const box=new THREE.BoxGeometry(S,S,S);const core=new THREE.Mesh(box,new THREE.MeshStandardMaterial({color:0x8dd0ee,transparent:true,opacity:.52,roughness:.22,metalness:.12,depthWrite:true}));root.add(core);const edges=new THREE.LineSegments(new THREE.EdgesGeometry(box),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.8}));root.add(edges);const cylinder=new THREE.CylinderGeometry(.235,.235,step*.52,12),sphere=new THREE.SphereGeometry(.245,14,10),plateGeo=new THREE.BoxGeometry(step*.965,step*.965,.09);const elbowGroup=new THREE.Group();root.add(elbowGroup);const faceGroups=[];for(let f=0;f<6;f++){const F=frames[f],g=new THREE.Group();const basis=new THREE.Matrix4().makeBasis(F.u,F.up,F.n);g.quaternion.setFromRotationMatrix(basis);g.position.copy(F.n).multiplyScalar(half+.055);root.add(g);faceGroups.push(g);}function addMesh(geo,material,parent,x=0,y=0,z=0){const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);parent.add(mesh);return mesh;}function clearTiles(){for(const elbow of [...elbowGroup.children]){elbowGroup.remove(elbow);elbow.geometry.dispose();}for(const g of faceGroups){for(const obj of [...g.children]){g.remove(obj);obj.traverse(x=>{if(x.geometry&&!([cylinder,sphere,plateGeo,flameGeo,emberGeo,smokeGeo,handleGeometry,linePatternGeo,dotPatternGeo,brickPatternGeo].includes(x.geometry)))x.geometry.dispose();});}}tiles=[];pickables=[];flames=[];}
+// Ocho biomas con materiales, relieve de las casillas y decoraciones animadas.
+const THEMES=[
+{id:'mountain',name:'Montaña',bg:'radial-gradient(ellipse at 50% 5%,#ffebfc,#a6d7e9 55%,#709f9b)',pipe:0x6cacc6,tile:0xdcebf0,core:0x8eb5b5,pattern:0x9ab9bd,style:0,decor:['☁️','🏔️','🌲','🦅','☁️','🌲']},
+{id:'polar',name:'Polar',bg:'linear-gradient(165deg,#e9fcff,#b3e4f4 48%,#b4c8e6)',pipe:0x9bc5e6,tile:0xe6f9ff,core:0xb6dce9,pattern:0xa2c8e4,style:1,decor:['❄️','❄️','🧊','🐧','❄️','🌨️']},
+{id:'farm',name:'Granja',bg:'linear-gradient(170deg,#c5f3f8,#c9ed9c 55%,#76b971)',pipe:0x61b77e,tile:0xd9efc2,core:0x93bb78,pattern:0x9ac178,style:2,decor:['🌻','🌾','🐝','🐄','🦋','🌳']},
+{id:'desert',name:'Desierto',bg:'linear-gradient(170deg,#ffefb1,#f8cc82 58%,#d89b55)',pipe:0xd49a59,tile:0xf8e1b6,core:0xe3b87d,pattern:0xe2bb88,style:3,decor:['☀️','🌵','🏜️','🐪','🌵','🌞']},
+{id:'island',name:'Isla',bg:'linear-gradient(175deg,#baf7fc,#77d9e6 48%,#218dc4)',pipe:0x37b7ad,tile:0xc5f4e9,core:0x66c7ce,pattern:0x8bd8ce,style:4,decor:['🌴','🌊','🐠','☀️','🐚','🌴']},
+{id:'city',name:'Ciudad',bg:'linear-gradient(170deg,#d8e5f3,#a0b9d1 58%,#647a9b)',pipe:0x7e91b5,tile:0xd6dce8,core:0x8a9bb3,pattern:0x9eaec0,style:5,decor:['🏙️','🚕','🚦','☁️','🏢','🚗']},
+{id:'basement',name:'Sótano',bg:'radial-gradient(ellipse at 50% 20%,#c3b9af,#918780 58%,#554f55)',pipe:0xb08a83,tile:0xc5b4a4,core:0x80716c,pattern:0x9f8577,style:6,decor:['💡','🧰','🕸️','📦','🧱','🔦']},
+{id:'sewer',name:'Alcantarillas',bg:'radial-gradient(ellipse at 45% 20%,#9fb9a3,#536f64 60%,#293e43)',pipe:0x688c7a,tile:0xa3b5a1,core:0x5a756d,pattern:0x788e79,style:7,decor:['🫧','💧','🐀','🫧','🍃','💦']}
+];
+let themeIndex=0,theme=THEMES[0];const usedThemes=new Set();
+const patternMaterials=THEMES.map(t=>new THREE.MeshStandardMaterial({color:t.pattern,roughness:.92,metalness:.04,transparent:true,opacity:.52}));
+const linePatternGeo=new THREE.BoxGeometry(.95,.035,.012),dotPatternGeo=new THREE.SphereGeometry(.055,7,5),brickPatternGeo=new THREE.BoxGeometry(.46,.035,.015);
+function addTileTexture(group,i){
+  const style=theme.style,material=patternMaterials[themeIndex];
+  if(style===0||style===3||style===4){
+    for(let k=0;k<2;k++){const line=new THREE.Mesh(linePatternGeo,material);line.position.set(0,(k-.5)*.48,.102);line.rotation.z=style===3?.16:style===4?-.2:.34;group.add(line);}
+  }else if(style===1||style===2||style===7){
+    for(let k=0;k<4;k++){const dot=new THREE.Mesh(dotPatternGeo,material);dot.position.set((k%2-.5)*.8,(Math.floor(k/2)-.5)*.8,.105);dot.scale.set(style===1?1.4:1,.55,.25);group.add(dot);}
+  }else{
+    for(let k=0;k<3;k++){const brick=new THREE.Mesh(brickPatternGeo,material);brick.position.set((k%2-.5)*.58,(k-1)*.39,.102);brick.rotation.z=style===5?Math.PI/2:0;group.add(brick);}
+  }
+}
+function applyTheme(index){
+ themeIndex=(index+THEMES.length)%THEMES.length;theme=THEMES[themeIndex];usedThemes.add(themeIndex);
+ document.body.style.background=theme.bg;
+ pipeMat.color.setHex(theme.pipe);tileMat.color.setHex(theme.tile);core.material.color.setHex(theme.core);
+ pipeMat.roughness=theme.id==='basement'||theme.id==='sewer'?.62:.25;
+ tileMat.roughness=theme.id==='polar'?.15:.86;
+ $('environment').value=theme.id;$('environmentTitle').textContent='✦ '+theme.name;
+ const sc=$('scenery');sc.replaceChildren();
+ theme.decor.forEach((emoji,k)=>{const item=document.createElement('span');item.textContent=emoji;item.style.left=([4,83,11,76,48,89][k])+'%';item.style.top=([15,10,69,66,5,39][k])+'%';item.style.setProperty('--size',(k%3===0?49:k%3===1?35:27)+'px');item.style.setProperty('--duration',(4+k*1.5)+'s');item.style.setProperty('--delay',(-k*.7)+'s');if(k===1||k===4)item.className='drift';sc.appendChild(item);});
+}
+// El destino tiene cuatro entradas con válvulas automáticas: sólo abre donde llega agua.
+function firePortConnected(i,d){
+  const n=graph[i][d];
+  return cells[i].wet && cells[n.i].wet && n.i!==start && openings(cells[n.i]).includes(n.entry);
+}
+function renderTiles(){clearTiles();for(let i=0;i<96;i++){const {f,r,c}=loc(i),cell=cells[i],group=new THREE.Group();group.position.set((c-1.5)*step,(1.5-r)*step,0);faceGroups[f].add(group);const plate=addMesh(plateGeo,cell.locked?lockedMat:tileMat,group,0,0,.045);plate.userData.tile=i;pickables.push(plate);addTileTexture(group,i);const pipeGroup=new THREE.Group();pipeGroup.position.z=.18;group.add(pipeGroup);let material=cell.leak?leakMat:cell.wet?waterMat:pipeMat;if(cell.type==='start')material=sourceMat;if(cell.type==='end')material=won?waterMat:targetMat;const dirs=cell.type==='end'?[0,1,2,3].filter(d=>firePortConnected(i,d)):openings(cell);for(const d of dirs){const a=d*Math.PI/2;const arm=addMesh(cylinder,material,pipeGroup,Math.sin(a)*step*.26,Math.cos(a)*step*.26,0);arm.rotation.z=-a;arm.userData.tile=i;pickables.push(arm);}if(cell.type==='end'){
+  for(let d=0;d<4;d++)if(!firePortConnected(i,d)){
+    const a=d*Math.PI/2;
+    const cap=addMesh(sphere,goldMat,pipeGroup,Math.sin(a)*.34,Math.cos(a)*.34,0);
+    cap.scale.set(.9,.9,.9);cap.userData.tile=i;pickables.push(cap);
+  }
+}if(cell.type==='end')for(const d of dirs){
+  const a=d*Math.PI/2;
+  const tip=addMesh(sphere,material,pipeGroup,Math.sin(a)*step*.52,Math.cos(a)*step*.52,0);
+  tip.scale.set(.96,.96,.96);tip.userData.tile=i;pickables.push(tip);
+}const hub=addMesh(sphere,material,pipeGroup);hub.userData.tile=i;pickables.push(hub);if(cell.type==='start'||cell.type==='end'){const ring=new THREE.Mesh(new THREE.TorusGeometry(.33,.075,8,24),goldMat);ring.position.z=.23;pipeGroup.add(ring);ring.userData.tile=i;pickables.push(ring);if(cell.type==='end'&&!won){createFire(pipeGroup,i);}else if(cell.type==='start'){createTapHandle(pipeGroup,i);}else{const drop=addMesh(sphere,waterMat,pipeGroup,0,0,.45);drop.scale.set(1.2,1.2,1.2);drop.userData.tile=i;pickables.push(drop);}}if(cell.locked){const lock=addMesh(new THREE.BoxGeometry(.29,.26,.17),goldMat,group,.37,.37,.26);lock.userData.tile=i;pickables.push(lock);}tiles.push(group);}renderElbows();}
+
+// Maneta roja de contorno circular ondulado, con relieve y centro metálico.
+const handleRed=new THREE.MeshStandardMaterial({color:0xd82635,roughness:.3,metalness:.27,emissive:0x3d0005,emissiveIntensity:.15});
+const handleCenter=new THREE.MeshStandardMaterial({color:0xffd78a,roughness:.24,metalness:.8});
+const handleShape=new THREE.Shape();
+for(let k=0;k<=96;k++){
+  const a=k*Math.PI*2/96;
+  const radius=.34+.052*Math.cos(a*8)+.014*Math.sin(a*13);
+  const x=Math.cos(a)*radius,y=Math.sin(a)*radius;
+  if(k===0)handleShape.moveTo(x,y);else handleShape.lineTo(x,y);
+}
+const handleGeometry=new THREE.ExtrudeGeometry(handleShape,{depth:.10,bevelEnabled:true,bevelThickness:.035,bevelSize:.025,bevelSegments:3,steps:1,curveSegments:8});
+function createTapHandle(parent,i){
+  const stem=addMesh(new THREE.CylinderGeometry(.09,.09,.21,16),goldMat,parent,0,0,.38);
+  stem.rotation.x=Math.PI/2;stem.userData.tile=i;pickables.push(stem);
+  const handle=addMesh(handleGeometry,handleRed,parent,0,0,.47);
+  handle.userData.tile=i;pickables.push(handle);
+  const center=addMesh(new THREE.CylinderGeometry(.105,.105,.035,24),handleCenter,parent,0,0,.59);
+  center.rotation.x=Math.PI/2;center.userData.tile=i;pickables.push(center);
+}
+// Llamas volumétricas superpuestas con oscilación independiente y luz cálida.
+const fireOuter=new THREE.MeshBasicMaterial({color:0xff4b13,transparent:true,opacity:.84,depthWrite:false,side:THREE.DoubleSide});
+const fireMiddle=new THREE.MeshBasicMaterial({color:0xffaa21,transparent:true,opacity:.93,depthWrite:false,side:THREE.DoubleSide});
+const fireInner=new THREE.MeshBasicMaterial({color:0xfff5a4,transparent:true,opacity:.95,depthWrite:false,side:THREE.DoubleSide});
+const flameGeo=new THREE.ConeGeometry(.25,.92,13,8);
+const emberGeo=new THREE.SphereGeometry(.035,7,6);
+const emberMat=new THREE.MeshBasicMaterial({color:0xffd26b,transparent:true,opacity:.9,depthWrite:false});
+const smokeGeo=new THREE.SphereGeometry(.12,9,7);
+const smokeMat=new THREE.MeshBasicMaterial({color:0x82909e,transparent:true,opacity:.17,depthWrite:false});
+function createFire(parent,i){
+  const fire=new THREE.Group();fire.position.z=.26;parent.add(fire);
+  const specs=[[-.24,-.10,.72,.75,fireOuter,0],[.24,-.08,.88,.78,fireOuter,1],[0,.03,1.3,1.04,fireMiddle,2],[-.13,.15,.65,.55,fireInner,3],[.13,.12,.75,.55,fireInner,4],[-.25,.18,.56,.52,fireMiddle,5],[.27,.17,.59,.51,fireOuter,6],[0,-.17,.91,.64,fireOuter,7],[-.03,.02,.93,.55,fireInner,8]];
+  const parts=[];
+  for(const [x,y,height,width,material,k] of specs){
+    const flame=new THREE.Mesh(flameGeo,material);
+    flame.rotation.x=Math.PI/2;
+    flame.position.set(x,y,height*.38);
+    flame.scale.set(width,height,width);
+    fire.add(flame);parts.push({mesh:flame,phase:k*1.71,baseX:x,baseY:y,height,width});
+  }
+  const glow=new THREE.PointLight(0xff8b24,2.4,3.5,2);glow.position.set(0,0,.68);fire.add(glow);
+  const embers=[];
+  for(let k=0;k<17;k++){
+    const ember=new THREE.Mesh(emberGeo,emberMat);fire.add(ember);
+    embers.push({mesh:ember,phase:(k*.61803398875)%1,offset:k*2.399,rate:.55+(k%5)*.11});
+  }
+  const smoke=[];
+  for(let k=0;k<5;k++){
+    const puff=new THREE.Mesh(smokeGeo,smokeMat);fire.add(puff);
+    smoke.push({mesh:puff,phase:k/5,offset:k*1.27});
+  }
+  flames.push({parts,glow,embers,smoke,seed:i*.73});
+}
+// Codos tridimensionales: sólo se dibujan cuando ambas bocas se corresponden.
+function tileCenter(i){const {f,r,c}=loc(i),F=frames[f];return F.n.clone().multiplyScalar(half+.055+.18).addScaledVector(F.u,(c-1.5)*step).addScaledVector(F.up,(1.5-r)*step);}
+function renderElbows(){
+  for(let i=0;i<96;i++){
+    const {f,r,c}=loc(i),cell=cells[i],F=frames[f];
+    for(let d=0;d<4;d++){
+      if((d===0&&r!==0)||(d===1&&c!==3)||(d===2&&r!==3)||(d===3&&c!==0))continue;
+      if(!openings(cell).includes(d))continue;
+      const n=graph[i][d],j=n.i;
+      if(j<=i||loc(j).f===f||!openings(cells[j]).includes(n.entry))continue;if((i===end||j===end)&&!(cells[i].wet&&cells[j].wet))continue;
+      const G=frames[loc(j).f];
+      const a=tileCenter(i).addScaledVector(directions(F)[d],step*.47);
+      const b=tileCenter(j).addScaledVector(directions(G)[n.entry],step*.47);
+      const outward=F.n.clone().add(G.n).normalize();
+      const mid=a.clone().add(b).multiplyScalar(.5).addScaledVector(outward,.19);
+      const curve=new THREE.CatmullRomCurve3([a,mid,b],false,'centripetal');
+      const geometry=new THREE.TubeGeometry(curve,14,.22,10,false);
+      const material=(cells[i].wet&&cells[j].wet)?waterMat:pipeMat;
+      const mesh=new THREE.Mesh(geometry,material);
+      elbowGroup.add(mesh);
+    }
+  }
+}
+function updateHud(){$('points').textContent=Math.max(0,25-moves);$('total').textContent=total;$('level').textContent=level;}
+function evaluate(){cells.forEach(c=>{c.wet=false;c.leak=false;});if(!tap){renderTiles();return;}const result=flow();result.wet.forEach(i=>cells[i].wet=true);result.leaks.forEach(x=>cells[Number(x.split(':')[0])].leak=true);if(result.reached&&!result.leaks.size&&!won){won=true;const gained=Math.max(0,25-moves)+Math.max(0,result.wet.size-2)*2;total+=gained;$('next').hidden=false;$('tap').disabled=true;$('new').disabled=true;$('message').textContent='🎉 ¡Fuego apagado! +'+gained+' puntos. Circuito sin fugas.';updateHud();}else if(result.leaks.size)$('message').textContent='💦 '+result.leaks.size+' fuga(s). Las piezas rojas necesitan corregirse.';else $('message').textContent='💧 Agua circulando. Conecta el circuito hasta el fuego.';renderTiles();}
+function newLevel(){won=false;tap=false;moves=0;$('tap').textContent='🚰 Abrir grifo';$('tap').disabled=false;$('new').disabled=false;$('next').hidden=true;start=idx(0,rand(4),rand(4));end=idx(2,rand(4),rand(4));if(usedThemes.size===THEMES.length){usedThemes.clear();usedThemes.add(themeIndex);}const available=THEMES.map((_,i)=>i).filter(i=>!usedThemes.has(i));const nextTheme=available[rand(available.length)];applyTheme(nextTheme);const path=findPath(start,end);cells=Array.from({length:96},()=>({type:['straight','corner','tee','cross','double','cap'][rand(6)],rot:rand(4),locked:false,wet:false,leak:false}));cells[start].type='start';cells[start].dir=dirTo(start,path[1]);cells[end].type='end';for(let k=1;k<path.length-1;k++){const i=path[k],a=dirTo(i,path[k-1]),b=dirTo(i,path[k+1]);if(OP[a]===b){cells[i].type='straight';cells[i].rot=a%2;}else{cells[i].type='corner';cells[i].rot=[0,1,2,3].find(x=>(x===a&&(x+1)%4===b)||(x===b&&(x+1)%4===a));}}const eligible=shuffle(Array.from({length:96},(_,i)=>i).filter(i=>i!==start&&i!==end));const locks=Math.min(level-1,47);eligible.slice(0,locks).forEach(i=>cells[i].locked=true);for(let i=0;i<96;i++)if(!cells[i].locked&&!['start','end'].includes(cells[i].type))cells[i].rot=(cells[i].rot+rand(4))%4;$('locks').textContent=locks;$('message').textContent='🧩 Busca el grifo verde y el fuego naranja. Gira las piezas para conectarlos.';updateHud();renderTiles();}
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();function pick(e){const rect=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(pickables,false);return hits.length?hits[0].object.userData.tile:null;}let drag=null;renderer.domElement.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,originX:e.clientX,originY:e.clientY,moved:false};renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(e.clientX-drag.originX,e.clientY-drag.originY)>7)drag.moved=true;if(drag.moved){const qy=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),dx*.008),qx=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),dy*.008);root.quaternion.premultiply(qy).premultiply(qx);}drag.x=e.clientX;drag.y=e.clientY;});renderer.domElement.addEventListener('pointerup',e=>{if(!drag)return;const moved=drag.moved;drag=null;if(moved||won)return;const i=pick(e);if(i===null)return;const c=cells[i];if(c.locked){$('message').textContent='🔒 Pieza bloqueada.';return;}if(c.type==='start'||c.type==='end')return;c.rot=(c.rot+1)%4;moves++;updateHud();evaluate();});renderer.domElement.addEventListener('pointercancel',()=>drag=null);const turn=(axis,angle)=>root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,angle));$('left').onclick=()=>turn(v(0,1,0),-.45);$('right').onclick=()=>turn(v(0,1,0),.45);$('up').onclick=()=>turn(v(1,0,0),-.45);$('down').onclick=()=>turn(v(1,0,0),.45);$('reset').onclick=()=>root.rotation.set(-.35,-.52,0);$('tap').onclick=()=>{tap=!tap;$('tap').textContent=tap?'🚰 Cerrar grifo':'🚰 Abrir grifo';if(!tap)$('message').textContent='Grifo cerrado. Gira las tuberías y vuelve a abrirlo.';evaluate();};$('environment').addEventListener('change',e=>{const n=THEMES.findIndex(t=>t.id===e.target.value);if(n>=0){applyTheme(n);renderTiles();}});$('new').onclick=newLevel;$('next').onclick=()=>{level++;newLevel();};newLevel();function animate(time=0){requestAnimationFrame(animate);const t=time*.001;for(const fire of flames){for(const p of fire.parts){const wave=Math.sin(t*7.4+p.phase+fire.seed),w2=Math.sin(t*11.3+p.phase*1.9);p.mesh.scale.set(p.width*(1+.09*wave),p.height*(1+.13*wave+.04*w2),p.width*(1+.09*wave));p.mesh.position.x=p.baseX+.035*Math.sin(t*5+p.phase);p.mesh.position.y=p.baseY+.025*Math.cos(t*4+p.phase);p.mesh.rotation.z=.18*Math.sin(t*4.3+p.phase)+.05*Math.sin(t*9.7+p.phase);p.mesh.rotation.y=.13*Math.cos(t*5.1+p.phase);}for(const e of fire.embers){
+  const life=(t*e.rate+e.phase)%1,angle=e.offset+life*2.4;
+  e.mesh.position.set(Math.sin(angle)*(.10+life*.32),Math.cos(angle)*(.10+life*.24),.25+life*1.65);
+  e.mesh.scale.setScalar((1-life)*(.8+.5*Math.sin(t*13+e.offset)));
+}
+for(const puff of fire.smoke){
+  const life=(t*.23+puff.phase)%1;
+  puff.mesh.position.set(.13*Math.sin(t*1.7+puff.offset)+life*.19,.11*Math.cos(t*1.1+puff.offset),1.1+life*1.35);
+  puff.mesh.scale.setScalar(.35+life*2.1);
+}
+fire.glow.intensity=2.3+.62*Math.sin(t*9+fire.seed)+.23*Math.sin(t*16.7);}renderer.render(scene,camera);}animate();
+</script></body></html>
