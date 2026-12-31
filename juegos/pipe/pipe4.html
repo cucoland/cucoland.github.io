@@ -23,43 +23,42 @@
   }
   .topbar {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding: 8px 10px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    justify-content: center;
+    gap: clamp(4px, 1vw, 6px);
+    padding: clamp(6px, 1.5vw, 8px) clamp(6px, 2vw, 10px);
+    width: 100%;
     flex-shrink: 0;
     z-index: 10;
   }
-  .topbar::-webkit-scrollbar { display: none; }
   .chip {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
-    height: 36px;
-    padding: 0 11px;
+    height: clamp(30px, 4.5dvh, 36px);
+    padding: 0 clamp(7px, 1.8vw, 11px);
     border: 2px solid #fff;
     border-radius: 14px;
     background: #ffffffe6;
     color: #183d58;
-    font: 750 13px/1 system-ui, -apple-system, Arial, sans-serif;
+    font: 750 clamp(11px, 2.6vw, 13px)/1 system-ui, -apple-system, Arial, sans-serif;
     white-space: nowrap;
-    flex-shrink: 0;
     box-shadow: 0 2px 6px rgba(24, 61, 88, 0.12);
   }
   .chip-title {
-    font-size: 15px;
-    padding: 0 10px;
+    font-size: clamp(13px, 3vw, 15px);
+    padding: 0 clamp(8px, 2vw, 10px);
   }
   select.chip {
     cursor: pointer;
     outline: none;
   }
   button.chip {
+    height: clamp(34px, 5dvh, 38px);
+    padding: 0 clamp(10px, 2.8vw, 14px);
+    font-size: clamp(12px, 2.8vw, 13.5px);
     cursor: pointer;
     transition: transform .1s, opacity .2s;
   }
@@ -109,37 +108,39 @@
     from { transform: translateY(12px) rotate(-8deg); }
     to { transform: translateY(-18px) rotate(8deg); }
   }
-  .statusbar {
+  .bottombar {
     flex-shrink: 0;
-    padding: 6px 12px 10px;
+    padding: 4px 10px 10px;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
     z-index: 10;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(5px, 1.5vw, 8px);
+    width: 100%;
   }
   #status {
     background: #ffffffe6;
     border: 2px solid #fff;
     border-radius: 14px;
-    padding: 7px 14px;
+    padding: 6px 12px;
     font-weight: 750;
-    font-size: clamp(12px, 2.8vw, 14px);
+    font-size: clamp(11.5px, 2.7vw, 13.5px);
     text-align: center;
     max-width: 960px;
     box-shadow: 0 2px 6px rgba(24, 61, 88, 0.12);
-  }
-  @media (min-width: 1120px) {
-    .topbar { justify-content: center; }
-  }
-  @media (max-width: 480px) {
-    .topbar { padding: 6px 8px; gap: 5px; }
-    .chip { height: 34px; padding: 0 9px; font-size: 12px; }
-    .statusbar { padding: 4px 8px 8px; }
   }
 </style>
 </head>
 <body>
 <div class="app">
-  <div class="topbar" role="toolbar" aria-label="Marcadores y controles">
+  <div class="topbar" role="toolbar" aria-label="Marcadores">
     <span class="chip chip-title">💧3D</span>
     <select id="theme" class="chip" aria-label="Tema"></select>
     <span class="chip">⭐ <b id="level">1</b></span>
@@ -148,10 +149,6 @@
     <span class="chip">🔒 <b id="locks">0</b></span>
     <span class="chip">🧊 <b id="faces">4</b> caras</span>
     <span class="chip">✳️ <b id="junctions">0</b> cruces</span>
-    <button id="tap" class="chip">🚰 Abrir grifo</button>
-    <button id="surrender" class="chip">🏳️ Rendirse</button>
-    <button id="new" class="chip">🎲 Nuevo tablero</button>
-    <button id="next" class="chip" hidden>➡️ Siguiente nivel</button>
   </div>
 
   <main id="view">
@@ -159,8 +156,14 @@
     <div id="loading" style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-weight:bold;padding:16px">Cargando Three.js… Se necesita conexión a Internet.</div>
   </main>
 
-  <div class="statusbar">
+  <div class="bottombar">
     <div id="status" aria-live="polite">Conecta el grifo con el fuego a través de las caras del cubo.</div>
+    <div class="actions" role="toolbar" aria-label="Controles del juego">
+      <button id="tap" class="chip">🚰 Abrir grifo</button>
+      <button id="surrender" class="chip">🏳️ Rendirse</button>
+      <button id="new" class="chip">🎲 Nuevo tablero</button>
+      <button id="next" class="chip" hidden>➡️ Siguiente nivel</button>
+    </div>
   </div>
 </div>
 
